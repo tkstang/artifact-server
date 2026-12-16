@@ -192,9 +192,26 @@ export function markdownDocumentScript(): string {
   // or not, can start or extend a comment. Only then do modifiers decide
   // whether a link navigates: a plain primary click jumps to its heading in
   // either mode; a modified click does nothing.
+  const inContents = (event) =>
+    event.target instanceof Element && event.target.closest("[data-markdown-contents-host]") !== null;
+  // Pointer and key input inside the outline never reaches the annotation
+  // layer either. Its hover box would otherwise settle on an outline entry,
+  // which no comment anchor can name, and a later keyboard click elsewhere
+  // would comment on that entry. Leaving the page clears that hover state, so
+  // entering the outline does the same once. Space and Enter belong to the
+  // outline's summary and links, not to an open comment draft.
+  let pointerInContents = false;
+  addEventListener("mousemove", (event) => {
+    const inside = inContents(event);
+    if (inside && !pointerInContents) document.dispatchEvent(new MouseEvent("mouseleave"));
+    pointerInContents = inside;
+    if (inside) event.stopPropagation();
+  }, true);
+  addEventListener("keydown", (event) => {
+    if (inContents(event) && (event.key === " " || event.key === "Enter")) event.stopPropagation();
+  }, true);
   addEventListener("click", (event) => {
-    const host = event.target instanceof Element ? event.target.closest("[data-markdown-contents-host]") : null;
-    if (host === null) return;
+    if (!inContents(event)) return;
     event.stopPropagation();
     const origin = event.composedPath()[0];
     const link = origin instanceof Element ? origin.closest("a[href^='#']") : null;

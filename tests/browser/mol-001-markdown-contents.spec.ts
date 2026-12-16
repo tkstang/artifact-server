@@ -240,6 +240,28 @@ test("MOL-001-F: authored links stay commentable, authored markup cannot imitate
         && Math.abs(box.y + box.height / 2 - (link.y + link.height / 2)) < link.height);
     }).toBe(true);
 
+    // Hovering a Contents entry never leaves the annotation layer aimed at
+    // it: a keyboard click on an authored link afterwards comments on that
+    // link, not on the outline entry the pointer last rested on.
+    await document.locator("html").evaluate(() => window.scrollTo(0, 0));
+    await contents.getByText("Contents", {exact: true}).click();
+    await contents.getByRole("link", {name: "Tide tables"}).hover();
+    await document.getByRole("link", {name: "Authored jump"}).focus();
+    await document.getByRole("link", {name: "Authored jump"}).press("Enter");
+    await expect(composer).toBeVisible();
+    await expect(targets.getByRole("listitem")).toHaveCount(1);
+    await expect(targets.getByRole("listitem").first()).toContainText("Authored jump");
+
+    // With that draft open, Space on the focused summary still toggles the
+    // outline instead of being typed into the comment.
+    const details = contents.locator("details");
+    await expect(details).toHaveJSProperty("open", true);
+    await contents.getByText("Contents", {exact: true}).focus();
+    await contents.getByText("Contents", {exact: true}).press(" ");
+    await expect(details).toHaveJSProperty("open", false);
+    await expect(composer).toHaveValue("");
+    await page.keyboard.press("Escape");
+
     // One heading is not enough for an outline.
     const short = await publishNew(fixture.server, fixture.installation, {
       accessSetting: "account_required", content: "# Only heading\n\nBody.\n",

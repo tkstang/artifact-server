@@ -1894,12 +1894,16 @@
               <div class="feature-copy">
                 <p>
                   This fork-local addition is not part of upstream Artifact Server. A rendered
-                  Markdown document with two or more headings starts with a collapsed Contents
-                  outline. Its entries are the heading texts, as plain text, and each links to its
-                  heading in the same document. The outline works by pointer and keyboard in both
+                  Markdown document with two or more linkable headings starts with a collapsed
+                  Contents outline. Its entries are the heading texts, as plain text, and each links
+                  to its heading in the same document. A heading whose generated ID the sanitizer
+                  removes, such as one titled "Title", cannot be linked and is left out of the
+                  outline. The outline works by pointer and keyboard in both
                   Annotate and Interact modes and never becomes a comment target; authored links
                   in the document keep their usual comment behavior. No click inside the outline,
-                  with or without a modifier key, starts a comment or adds a target to an open one.
+                  with or without a modifier key, starts a comment or adds a target to an open one;
+                  hovering an entry does not aim later comments at it, and Space and Enter operate
+                  the outline rather than an open comment.
                   The document script builds the outline from the sanitized headings in a layer
                   that comment anchors and restored-comment text search do not read, so an authored
                   link or passage that repeats an entry keeps its comments after a reload. An image
