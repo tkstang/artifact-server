@@ -1271,6 +1271,12 @@ select:focus-visible {
   flex: 0 1 auto;
 }
 
+/* A reply header is a grid item; without this, a long tagged name widens it
+   past the card instead of truncating. */
+.as-comment-replies header:has(> [data-author-kind="agent"]) {
+  min-width: 0;
+}
+
 .as-app-footer {
   align-items: center;
   color: var(--as-muted);

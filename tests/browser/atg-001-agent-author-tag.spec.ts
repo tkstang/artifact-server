@@ -1,8 +1,8 @@
 import {AxeBuilder} from "@axe-core/playwright";
-import {expect, test, type Page} from "@playwright/test";
+import {expect, test, type Locator, type Page} from "@playwright/test";
 import {z} from "zod";
 
-import {signInAdministrator} from "../support/agent-dispatch.js";
+import {issueApiKey, signInAdministrator} from "../support/agent-dispatch.js";
 import {publishNew} from "../support/publishing.js";
 import {startBrowserFixture, stopBrowserFixture, type BrowserFixture} from "./browser-fixture.js";
 import {createReplyOverApi, createThreadOverApi} from "./comment-api.js";
@@ -22,66 +22,63 @@ async function publishDiscussion(fixture: BrowserFixture) {
   return {artifactId: body.artifact.id, url: url.href, versionId: body.version.id};
 }
 
-/** Issue a key through the administrator API: a service key, or one acting for a member. */
-async function issueKey(
+const commentCapabilities = ["artifact:read", "comment:write"] as const;
+
+/** Issue a service key: an agent's credential, which writes as a service principal. */
+async function issueServiceKey(fixture: BrowserFixture, name: string): Promise<string> {
+  const administrator = await signInAdministrator(fixture.server, fixture.installation);
+  return issueApiKey(fixture.server, administrator, commentCapabilities, name);
+}
+
+/** Admit a member and issue a key that acts as that member. */
+async function issueMemberKey(
   fixture: BrowserFixture,
   name: string,
-  member?: {readonly displayName: string; readonly email: string},
+  member: {readonly displayName: string; readonly email: string},
 ): Promise<string> {
   const {baseUrl} = fixture.server;
   const administrator = await signInAdministrator(fixture.server, fixture.installation);
-  const headers = new Headers({
-    "Content-Type": "application/json",
-    Cookie: administrator.header,
-    Origin: baseUrl,
-    "Sec-Fetch-Mode": "cors",
-    "Sec-Fetch-Site": "same-origin",
-    "X-CSRF-Token": administrator.csrf,
-  });
-  let memberId: string | undefined;
-  if (member !== undefined) {
-    const admitted = await fetch(`${baseUrl}/api/v1/members`, {
-      body: JSON.stringify({...member, role: "member"}),
-      headers,
-      method: "POST",
-    });
-    expect(admitted.status).toBe(201);
-    memberId = z.object({member: z.object({id: z.string()})}).parse(await admitted.json()).member.id;
-  }
-  const common = {
-    capabilities: ["artifact:read", "comment:write"],
-    expiresAt: "2099-01-01T00:00:00.000Z",
-    name,
-  };
-  const issued = await fetch(`${baseUrl}/api/v1/api-keys`, {
-    body: JSON.stringify(memberId === undefined ? common : {...common, memberId}),
-    headers,
+  const admitted = await fetch(`${baseUrl}/api/v1/members`, {
+    body: JSON.stringify({...member, role: "member"}),
+    headers: new Headers({
+      "Content-Type": "application/json",
+      Cookie: administrator.header,
+      Origin: baseUrl,
+      "Sec-Fetch-Mode": "cors",
+      "Sec-Fetch-Site": "same-origin",
+      "X-CSRF-Token": administrator.csrf,
+    }),
     method: "POST",
   });
-  expect(issued.status).toBe(201);
-  return z.object({token: z.string()}).parse(await issued.json()).token;
+  expect(admitted.status).toBe(201);
+  const memberId = z.object({member: z.object({id: z.string()})}).parse(await admitted.json()).member.id;
+  return issueApiKey(fixture.server, administrator, commentCapabilities, name, memberId);
 }
 
-async function commentWithKey(
-  fixture: BrowserFixture,
-  token: string,
-  subject: {readonly artifactId: string; readonly versionId: string},
-  body: string,
-): Promise<void> {
-  const response = await fetch(
-    `${fixture.server.baseUrl}/api/v1/artifacts/${subject.artifactId}/versions/${subject.versionId}/comments?projectId=prj_default`,
-    {
-      body: JSON.stringify({anchor: {kind: "page"}, body}),
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-        "Idempotency-Key": `atg-001-${body}`,
-      },
-      method: "POST",
-    },
-  );
-  expect(response.status).toBe(201);
+/** Where a long author name and its Agent tag land in one comment header. */
+async function authorRowLayout(header: Locator) {
+  return header.evaluate((node) => {
+    const name = node.querySelector(":scope > strong");
+    const tag = node.querySelector(":scope > [data-author-kind='agent']");
+    if (name === null || tag === null) throw new Error("Missing author name or tag.");
+    const nameBox = name.getBoundingClientRect();
+    const tagBox = tag.getBoundingClientRect();
+    const headerBox = node.getBoundingClientRect();
+    const containerBox = (node.parentElement ?? node).getBoundingClientRect();
+    return {
+      headerInside: headerBox.left >= containerBox.left && headerBox.right <= containerBox.right,
+      nameTruncated: name.scrollWidth > name.clientWidth,
+      sameRow: Math.abs(nameBox.top + nameBox.height / 2 - (tagBox.top + tagBox.height / 2)) < 4,
+      tagInside: tagBox.left >= headerBox.left && tagBox.right <= headerBox.right,
+      tagBesideName: tagBox.left >= nameBox.right && tagBox.left - nameBox.right <= 12,
+      pageOverflow: document.documentElement.scrollWidth > window.innerWidth,
+    };
+  });
 }
+
+const fitsBesideTruncatedName = {
+  headerInside: true, nameTruncated: true, pageOverflow: false, sameRow: true, tagBesideName: true, tagInside: true,
+};
 
 async function expectAccessible(page: Page): Promise<void> {
   const result = await new AxeBuilder({page})
@@ -106,7 +103,14 @@ test("ATG-001-B: agent-written comments and replies carry an accessible Agent ta
       idempotencyKey: "atg-001-agent-reply", threadId: thread.id,
     });
     const longName = "Coastal survey release automation for the northern estuary";
-    await commentWithKey(fixture, await issueKey(fixture, longName), subject, "Long-named agent note");
+    const longToken = await issueServiceKey(fixture, longName);
+    const longThread = await createThreadOverApi(fixture, {
+      ...subject, body: "Long-named agent note", idempotencyKey: "atg-001-long-thread", token: longToken,
+    });
+    await createReplyOverApi(fixture, {
+      artifactId: subject.artifactId, body: "Long-named agent reply",
+      idempotencyKey: "atg-001-long-answer", threadId: longThread.id, token: longToken,
+    });
 
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto(subject.url);
@@ -150,24 +154,15 @@ test("ATG-001-B: agent-written comments and replies carry an accessible Agent ta
     const longHeader = longCard.locator(":scope > header");
     const longTag = longHeader.locator("[data-author-kind='agent']");
     await expect(longTag).toBeInViewport({ratio: 1});
-    const layout = await longHeader.evaluate((header) => {
-      const name = header.querySelector("strong");
-      const tag = header.querySelector("[data-author-kind='agent']");
-      if (name === null || tag === null) throw new Error("Missing author name or tag.");
-      const nameBox = name.getBoundingClientRect();
-      const tagBox = tag.getBoundingClientRect();
-      const headerBox = header.getBoundingClientRect();
-      return {
-        nameTruncated: name.scrollWidth > name.clientWidth,
-        sameRow: Math.abs(nameBox.top + nameBox.height / 2 - (tagBox.top + tagBox.height / 2)) < 4,
-        tagInside: tagBox.left >= headerBox.left && tagBox.right <= headerBox.right,
-        tagBesideName: tagBox.left >= nameBox.right && tagBox.left - nameBox.right <= 12,
-        pageOverflow: document.documentElement.scrollWidth > window.innerWidth,
-      };
-    });
-    expect(layout).toEqual({
-      nameTruncated: true, pageOverflow: false, sameRow: true, tagBesideName: true, tagInside: true,
-    });
+    expect(await authorRowLayout(longHeader)).toEqual(fitsBesideTruncatedName);
+    // A reply header also holds the reply's actions button; the tag still fits.
+    const longReply = longCard.getByRole("listitem").filter({hasText: "Long-named agent reply"});
+    const longReplyHeader = longReply.locator("header");
+    const longReplyTag = longReplyHeader.locator("[data-author-kind='agent']");
+    await longReplyTag.scrollIntoViewIfNeeded();
+    await expect(longReplyTag).toBeInViewport({ratio: 1});
+    await expect(longReply.getByRole("button", {name: `Actions for reply by ${longName}`, exact: true})).toBeInViewport({ratio: 1});
+    expect(await authorRowLayout(longReplyHeader)).toEqual(fitsBesideTruncatedName);
     await expectAccessible(page);
     // The narrow header hides the theme button; the stored preference selects moon.
     await page.evaluate(() => window.localStorage.setItem("artifact-review-theme", "moon"));
@@ -175,6 +170,8 @@ test("ATG-001-B: agent-written comments and replies carry an accessible Agent ta
     await expect(page.locator("html")).toHaveAttribute("data-review-theme", "moon");
     await page.getByRole("button", {name: "Open inspector"}).click();
     await expect(longTag).toBeInViewport({ratio: 1});
+    await longReplyTag.scrollIntoViewIfNeeded();
+    await expect(longReplyTag).toBeInViewport({ratio: 1});
     await expectAccessible(page);
   } finally {
     await stopBrowserFixture(fixture);
@@ -187,10 +184,12 @@ test("ATG-001-F: the tag follows the recorded principal kind, not the author's n
   try {
     const subject = await publishDiscussion(fixture);
     // A member's key acts as that member, even when everything is named "Agent".
-    const memberToken = await issueKey(fixture, "Agent", {
+    const memberToken = await issueMemberKey(fixture, "Agent", {
       displayName: "Agent Smith", email: "agent.smith@example.test",
     });
-    await commentWithKey(fixture, memberToken, subject, "Written with a member key");
+    await createThreadOverApi(fixture, {
+      ...subject, body: "Written with a member key", idempotencyKey: "atg-001-member-thread", token: memberToken,
+    });
     await createThreadOverApi(fixture, {
       ...subject, body: "Written by a disconnected agent", idempotencyKey: "atg-001-offline-agent",
     });

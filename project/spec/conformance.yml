@@ -2854,7 +2854,7 @@ requirements:
     owner: web-application
     source: {file: artifact-server-product-spec.html, anchor: agent-author-tag}
     acceptance:
-      behavior: {id: ATG-001-B, description: "A service-principal thread and reply show the Agent tag beside the name while a person's reply does not; the name stays the author's text and control names, the tag passes axe in dawn and moon, and at 390 px a long agent name truncates while the tag stays beside it and in view."}
+      behavior: {id: ATG-001-B, description: "A service-principal thread and reply show the Agent tag beside the name while a person's reply does not; the name stays the author's text and control names, the tag passes axe in dawn and moon, and at 390 px a long agent name on a thread and on a reply, whose header also holds its actions button, truncates inside its card while the tag stays beside it and in view."}
       failure: {id: ATG-001-F, description: "A comment written with a key named Agent, issued to a member named Agent Smith, is not tagged, and a service-principal comment is tagged although no agent has ever connected."}
     deployments: *all
     status: behavior_verified
@@ -2865,7 +2865,7 @@ requirements:
         tests: [ATG-001-B, ATG-001-F]
         result: pass
         run: project/evidence/atg-001-agent-author-tag-browser.json
-        recorded_at: "2026-12-16T21:39:59.805Z"
+        recorded_at: "2026-12-16T22:41:32.116Z"
 
   - id: CMT-020
     kind: constraint
