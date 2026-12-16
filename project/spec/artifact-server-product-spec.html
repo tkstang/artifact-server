@@ -1889,6 +1889,22 @@
                 </p>
               </div>
             </article>
+            <article class="feature-row" id="markdown-contents">
+              <h3>Markdown contents and image captions (fork addition)</h3>
+              <div class="feature-copy">
+                <p>
+                  This fork-local addition is not part of upstream Artifact Server. A rendered
+                  Markdown document with two or more headings starts with a collapsed Contents
+                  outline. Its entries are the heading texts, as plain text, and each links to its
+                  heading in the same document. The outline works by pointer and keyboard in both
+                  Annotate and Interact modes and never becomes a comment target; authored links
+                  in the document keep their usual comment behavior. An image with a Markdown title
+                  shows that title as a plain-text caption below it. The outline and captions are
+                  part of the single render and pass through the same sanitizer as the rest of the
+                  document.
+                </p>
+              </div>
+            </article>
             <article class="feature-row">
               <h3>Serve complete client-side output directories</h3>
               <div class="feature-copy">

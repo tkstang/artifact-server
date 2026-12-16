@@ -101,6 +101,24 @@ th { font-weight: 650; background: var(--md-subtle); }
 .markdown-diagram svg { max-width: 100%; height: auto; }
 :root.light .markdown-diagram__variant[data-theme="dark"],
 :root:not(.light) .markdown-diagram__variant[data-theme="light"] { display: none; }
+.markdown-contents {
+  margin: 0 0 1.5em;
+  padding: 8px 14px;
+  border: 1px solid var(--md-border);
+  border-radius: 6px;
+  font-size: 0.875em;
+  user-select: none;
+}
+.markdown-contents summary { cursor: pointer; font-weight: 650; }
+.markdown-contents ol { margin: 0.5em 0 0.25em; padding: 0; list-style: none; }
+.markdown-contents li + li { margin-top: 0.2em; }
+.markdown-contents__depth-2 { padding-left: 1em; }
+.markdown-contents__depth-3 { padding-left: 2em; }
+.markdown-contents__depth-4,
+.markdown-contents__depth-5,
+.markdown-contents__depth-6 { padding-left: 3em; }
+.markdown-figure { display: inline-flex; flex-direction: column; max-width: 100%; vertical-align: top; }
+.markdown-figure__caption { margin-top: 0.35em; color: var(--md-muted); font-size: 0.875em; }
 .render-notice {
   margin: 0 0 0.5em;
   color: var(--md-muted);
@@ -118,10 +136,25 @@ th { font-weight: 650; background: var(--md-subtle); }
  * The document's only script. The sandbox cannot open tabs or navigate away
  * usefully, so a plain click on an external or bundled-file link is handed to
  * the review frame, which validates it and asks Review to act. Clicks that the
- * annotation layer already claimed (Annotate mode) are left alone.
+ * annotation layer already claimed (Annotate mode) are left alone, except in
+ * the generated Contents outline, which a window capture listener keeps
+ * navigational before the annotation layer's document listeners run.
  */
 export function markdownDocumentScript(): string {
   return `(() => {
+  // The generated Contents outline is navigation, not content: its clicks
+  // never reach the annotation layer, so a summary toggles and a link jumps to
+  // its heading in Annotate mode too. Authored links keep upstream behavior.
+  addEventListener("click", (event) => {
+    if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const node = event.target instanceof Element ? event.target : null;
+    if (node === null || node.closest("[data-markdown-contents]") === null) return;
+    event.stopPropagation();
+    const link = node.closest("a[href^='#']");
+    if (link === null) return;
+    event.preventDefault();
+    location.href = new URL(link.getAttribute("href"), document.URL).href;
+  }, true);
   addEventListener("click", (event) => {
     if (event.defaultPrevented || event.button !== 0) return;
     const link = event.target instanceof Element ? event.target.closest("a[data-review-link]") : null;

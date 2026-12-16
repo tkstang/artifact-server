@@ -10,6 +10,7 @@ Open a Review link to work on the version and file the sender selected. In full 
 
 - In **Annotate**, select text or a page element. Check the excerpt, add another target if needed and select **Post comment**. A numbered marker opens its thread. Use **Add a comment** in **Comments** for a note about the version as a whole.
 - Use **Cancel** on an unfinished reply to keep a local draft. Select **Resume reply** on that thread to continue. **Discard** removes the draft.
+- A Markdown file with two or more headings opens with a collapsed **Contents** list. Expand it and choose a heading to jump there, by pointer or keyboard, in either mode. Choosing a contents entry never starts a comment. An image with a Markdown title shows the title as a caption.
 - In **Files**, choose the file you want to preview. You can download that file or download the version as a ZIP when it contains several files.
 - In **History**, select **Versions** to compare two versions or **Activity** to see what happened. Opening an older version leaves the current release alone. **Make current** requires confirmation.
 - Drag a panel divider to change its width. Shift-click it to restore the default. With the divider focused, use the left and right arrows to resize it or **Shift+Enter** to reset it. A plain click or **Enter** closes the panel.

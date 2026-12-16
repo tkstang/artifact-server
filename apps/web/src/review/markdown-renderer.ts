@@ -134,6 +134,30 @@ function documentIdentity(entryPath: string, source: string): string {
   return (hash >>> 0).toString(16);
 }
 
+interface MarkdownOutlineEntry {
+  readonly depth: number;
+  readonly id: string;
+  /** The heading's rendered inline HTML; the outline keeps only its text. */
+  readonly label: string;
+}
+
+/**
+ * A collapsed Contents outline for documents with two or more headings. Its
+ * links are fragment links to the generated heading IDs; the document script
+ * keeps them navigational in Annotate mode as well. It is sanitized with the
+ * rest of the document.
+ */
+function markdownOutline(entries: readonly MarkdownOutlineEntry[]): string {
+  if (entries.length < 2) return "";
+  const items = entries.map(({depth, id, label}) => {
+    // Rendered inline HTML escapes text, so removing tags leaves escaped text.
+    const text = label.replace(/<[^>]*>/gu, "").trim() || id;
+    return `<li class="markdown-contents__depth-${depth}"><a href="#${escapeHtml(id)}">${text}</a></li>`;
+  });
+  return `<nav class="markdown-contents" aria-label="Contents" data-markdown-contents="">`
+    + `<details><summary>Contents</summary><ol>${items.join("")}</ol></details></nav>`;
+}
+
 /** Render untrusted Markdown into a safe document for the existing isolated review frame. */
 export async function renderMarkdownDocument(source: string, options: MarkdownRenderOptions): Promise<string> {
   const {signal} = options;
@@ -149,10 +173,14 @@ export async function renderMarkdownDocument(source: string, options: MarkdownRe
   let highlightedCharacters = 0;
   let highlightedBlocks = 0;
 
+  const outline: MarkdownOutlineEntry[] = [];
+
   const renderer = new Renderer();
   renderer.heading = function ({depth, text, tokens}) {
     const id = markdownHeadingId(text, headingIds);
-    return `<h${depth} id="${escapeHtml(id)}">${this.parser.parseInline(tokens)}</h${depth}>`;
+    const content = this.parser.parseInline(tokens);
+    outline.push({depth, id, label: content});
+    return `<h${depth} id="${escapeHtml(id)}">${content}</h${depth}>`;
   };
   // Authored HTML is shown as text: the preview never parses author markup.
   renderer.html = ({text}) => escapeHtml(text);
@@ -172,8 +200,10 @@ export async function renderMarkdownDocument(source: string, options: MarkdownRe
   renderer.image = ({href, title, text}) => {
     const safeHref = resolveMarkdownReference(href, options, true);
     if (safeHref === null) return `<span class="render-notice">${escapeHtml(text || "Image unavailable")}</span>`;
-    const titleAttribute = title === null || title === undefined ? "" : ` title="${escapeHtml(title)}"`;
-    return `<img src="${escapeHtml(safeHref)}" alt="${escapeHtml(text)}"${titleAttribute} loading="lazy">`;
+    const image = `<img src="${escapeHtml(safeHref)}" alt="${escapeHtml(text)}" loading="lazy">`;
+    // A Markdown image title is shown as a visible caption instead of a tooltip.
+    if (title === null || title === undefined || title.trim() === "") return image;
+    return `<span class="markdown-figure">${image}<span class="markdown-figure__caption">${escapeHtml(title)}</span></span>`;
   };
 
   const renderCode = async (token: Tokens.Code): Promise<void> => {
@@ -211,7 +241,9 @@ export async function renderMarkdownDocument(source: string, options: MarkdownRe
     diagrams.close();
   }
   signal.throwIfAborted();
-  const rendered = markdown.parser(tokens);
+  const parsed = markdown.parser(tokens);
+  // Headings are collected while parsing, so the outline is built afterwards.
+  const rendered = markdownOutline(outline) + parsed;
   signal.throwIfAborted();
   const body = DOMPurify.sanitize(rendered, {
     ADD_TAGS: ["style"],

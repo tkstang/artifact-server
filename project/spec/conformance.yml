@@ -96,6 +96,7 @@ required_source_sections:
   safety: [SEC-001, SEC-002, SEC-003, SEC-004]
   scope: [SCP-001, SCP-002, SCP-003]
   markdown-preview: [MDV-001, MDV-002, MDV-003, MDV-004]
+  markdown-contents: [MOL-001]
   implementation: [REL-001, REL-002, REL-003, REL-004]
   decisions: [GATE-001, GATE-002, GATE-003]
 
@@ -5346,3 +5347,23 @@ requirements:
         result: pass
         run: project/evidence/markdown-preview-browser.json
         recorded_at: "2026-12-14T01:33:25.000Z"
+
+  # Fork-local requirement (tkstang/artifact-server); not part of upstream.
+  - id: MOL-001
+    kind: behavior
+    behavior: A rendered Markdown document with two or more headings starts with a collapsed Contents outline whose links reach each heading by pointer and keyboard in Annotate and Interact modes without becoming comment targets, and an image's Markdown title appears as an escaped caption.
+    owner: web-application
+    source: {file: artifact-server-product-spec.html, anchor: markdown-contents}
+    acceptance:
+      behavior: {id: MOL-001-B, description: "Toggle the outline and follow its links by pointer and keyboard in Annotate and Interact modes without opening a comment, in dawn and moon with axe passing on the document, and at 390 px without horizontal overflow; a titled image shows its caption and an untitled one shows none."}
+      failure: {id: MOL-001-F, description: "Heading and title markup stays literal text, authored HTML cannot imitate the outline, an authored fragment link still opens a comment in Annotate mode, and a one-heading document has no outline."}
+    deployments: *all
+    status: behavior_verified
+    proof_gap: Local Chromium evidence proves the outline and captions. Outline size is not capped, so a 1 MiB document with thousands of headings sanitizes a longer outline; MDV-004-F still passes its bound but no controlled baseline was recorded. Team-deployment evidence remains unrecorded.
+    depends_on: [MDV-001, MDV-004]
+    evidence:
+      - deployment: local
+        tests: [MOL-001-B, MOL-001-F]
+        result: pass
+        run: project/evidence/mol-001-markdown-contents-browser.json
+        recorded_at: "2026-12-16T21:47:00.826Z"
