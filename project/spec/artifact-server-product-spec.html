@@ -1920,7 +1920,9 @@
                   their list. When the target cannot be identified exactly (an element Review cannot
                   match in its render, selected text that occurs more than once or not at all, a
                   selection the review frame cut at its 10,000-character limit, a block Review cannot
-                  place in the source exactly, or a reference that would exceed the comment anchor
+                  place in the source exactly, together with every later block at the same level,
+                  as happens after a repeated link definition or some nested lazy blockquotes, or a
+                  reference that would exceed the comment anchor
                   size limit), the comment saves without the field. Lines always describe the
                   version the comment was made on.
                 </p>

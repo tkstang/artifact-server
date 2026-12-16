@@ -82,18 +82,19 @@ describe("MSP-001 Markdown source line references", () => {
   it("leaves blockquotes whose raw text Marked rewrote unmapped instead of giving them another block's lines", () => {
     const rewritten = "> > Deep\n> > More\nlazy\n\n> > > Deep\n> More\nlazy\n";
     expect(blocks(rewritten)).toEqual([]);
-    // A later top-level block is still placed, against the source text itself.
-    expect(blocks(`${rewritten}\nAfter\n`)).toEqual([[9, 9, "After"]]);
+    // Once a block cannot be placed, later blocks at that level are left unmapped too.
+    expect(blocks(`${rewritten}\nAfter\n`)).toEqual([]);
   });
 
-  it("places blocks after a repeated link definition that Marked consumed without a token", () => {
-    expect(blocks("[a]: /\n[a]: /\n\nAlpha\n\nAlpha\n\nAlpha\n")).toEqual([
-      [4, 4, "Alpha"],
-      [6, 6, "Alpha"],
-      [8, 8, "Alpha"],
-    ]);
-    // An unplaced top-level block after such a definition still leaves later blocks on their own lines.
-    expect(blocks("[a]: /\n[a]: /\n\n> > Deep\n> > More\nlazy\n\n> > > Deep\n> More\nlazy\n\nAfter\n")).toEqual([[12, 12, "After"]]);
+  it("never places a block on the lines of a repeated link definition Marked consumed without a token", () => {
+    // Marked emits a token for the first definition only; what it consumed for
+    // the repeats cannot be accounted for, so nothing after them is mapped.
+    expect(blocks("[a]: /\n[a]: /\n\nAlpha\n\nAlpha\n\nAlpha\n")).toEqual([]);
+    // A repeated definition's title line matches a later paragraph's text.
+    expect(blocks('[a]: /\n[a]: /\n"Title"\n\n"Title"\n')).toEqual([]);
+    expect(blocks('[a]: /\n[a]: /\n"Title"\n\n> > Deep\n> > More\nlazy\n\nAfter\n\nAfter\n')).toEqual([]);
+    // Blocks before the repeat keep their lines.
+    expect(blocks("Intro\n\n[a]: /\n[a]: /\n\nAlpha\n")).toEqual([[1, 1, "Intro"]]);
   });
 
   it("covers the blank lines in an unclosed fence's body", () => {

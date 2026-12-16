@@ -42,57 +42,20 @@ function countNewlines(text: string, start: number, end: number): number {
 }
 
 /**
- * A link reference definition line. Marked consumes a definition whose label
- * was already defined without emitting a token, along with the blank lines
- * after it, so such lines can sit between one token and the next.
- */
-const definitionLine = /^ {0,3}\[(?:[^\]\\\n]|\\.)+\]:[^\n]*(?:\n|$)/u;
-
-/** The length of a definition line starting at `at`, or 0 when none starts there. */
-function definitionAt(text: string, at: number): number {
-  if (at !== 0 && text.charAt(at - 1) !== "\n") return 0;
-  return definitionLine.exec(text.slice(at, text.indexOf("\n", at) + 1 || text.length))?.[0].length ?? 0;
-}
-
-/**
- * Where `raw` starts in `text` with nothing between `cursor` and it but
- * whitespace and link reference definitions Marked consumed silently, or -1.
- * Blocks never skip ahead over other text: a token whose `raw` Marked
- * rewrote (some nested lazy blockquotes) must not match a later block that
- * happens to contain the same text.
+ * Where `raw` starts in `text` with nothing but whitespace between `cursor`
+ * and it, or -1. Blocks never skip ahead over other text. Marked rewrites
+ * `raw` for some nested lazy blockquotes, and it consumes a repeated link
+ * reference definition (and the lines after it) without emitting a token, so
+ * text between tokens cannot be accounted for in general; skipping it could
+ * place a later block on lines that are not its own.
  */
 function placeAt(text: string, raw: string, cursor: number): number {
   if (raw === "") return -1;
-  let at = cursor;
-  while (at <= text.length) {
+  for (let at = cursor; at <= text.length; at += 1) {
     if (text.startsWith(raw, at)) return at;
-    const definition = definitionAt(text, at);
-    if (definition > 0) {
-      at += definition;
-    } else if (/\s/u.test(text.charAt(at))) {
-      at += 1;
-    } else {
-      return -1;
-    }
+    if (!/\s/u.test(text.charAt(at))) return -1;
   }
   return -1;
-}
-
-/** Skip the definitions and blank lines Marked consumed without a token before `cursor`'s next token. */
-function skipSilentDefinitions(text: string, cursor: number): number {
-  let at = cursor;
-  for (;;) {
-    const definition = definitionAt(text, at);
-    if (definition > 0) {
-      at += definition;
-      continue;
-    }
-    if (at > cursor && text.charAt(at) === "\n") {
-      at += 1;
-      continue;
-    }
-    return at;
-  }
 }
 
 /**
@@ -139,7 +102,7 @@ export class MarkdownSourceMap {
   /** `tokens` must come from lexing `source`; Marked normalizes CR and CRLF to LF first. */
   constructor(source: string, tokens: readonly Token[]) {
     this.#source = source.replace(/\r\n|\r/gu, "\n");
-    this.#walk(tokens, this.#source, 1, true);
+    this.#walk(tokens, this.#source, 1);
   }
 
   /** The block index a rendered token's element is marked with. */
@@ -178,32 +141,21 @@ export class MarkdownSourceMap {
   }
 
   /**
-   * Place each token at the cursor. A token that cannot be placed exactly is
-   * omitted with its descendants: a wrong line is worse than none. At the top
-   * level Marked consumes the source by each token's `raw` length, so later
-   * siblings can still be placed (and are verified against the text); inside
-   * a container nothing after an unplaced token is mapped.
+   * Place each token at the cursor. Once a token cannot be placed exactly,
+   * neither it, its descendants, nor any later token at its level is mapped:
+   * the cursor's position in the source is no longer known, and a wrong line
+   * is worse than none.
    */
-  #walk(tokens: readonly Token[], text: string, firstLine: number, topLevel = false): void {
+  #walk(tokens: readonly Token[], text: string, firstLine: number): void {
     let cursor = 0;
     let line = firstLine;
-    let lost = false;
     for (const token of tokens) {
       // A task item's checkbox is synthesized by Marked and has no lines of its own.
       if (token.type === "checkbox") continue;
       const checkbox = leadingCheckbox(token);
       const raw = checkbox === null ? token.raw : token.raw.slice(checkbox.length);
-      const at = lost ? -1 : placeAt(text, raw, cursor);
-      if (at === -1) {
-        if (topLevel) {
-          const next = Math.min(skipSilentDefinitions(text, cursor) + token.raw.length, text.length);
-          line += countNewlines(text, cursor, next);
-          cursor = next;
-        } else {
-          lost = true;
-        }
-        continue;
-      }
+      const at = placeAt(text, raw, cursor);
+      if (at === -1) return;
       line += countNewlines(text, cursor, at);
       const startLine = line;
       // An unclosed fence's body runs to the end of its text, blank lines
