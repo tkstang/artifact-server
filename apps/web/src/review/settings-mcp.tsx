@@ -1,53 +1,9 @@
-import {Copy01Icon, Tick02Icon} from "@hugeicons/core-free-icons";
-import {HugeiconsIcon} from "@hugeicons/react";
-import {useEffect, useRef, useState} from "react";
-
 import {PageHeader} from "@/components/product";
-import {Button, ButtonLink} from "@/components/ui/button";
-import {ConnectedAgents} from "./settings-agents.tsx";
-import {
-  manualCopyMessage,
-  selectForManualCopy,
-  writeClipboard,
-} from "./share-clipboard.ts";
-
-type CopyTarget = "doctor" | "local" | "remote" | "skill";
-
-const copiedResetMilliseconds = 1_600;
+import {ButtonLink} from "@/components/ui/button";
+import {CopyField} from "./copy-field.tsx";
 
 /** Explain the supported local and team MCP connection paths for this installation. */
 export function McpScreen({administrator}: {readonly administrator: boolean}) {
-  const [copiedTarget, setCopiedTarget] = useState<CopyTarget | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
-  const copiedResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const valueElements = useRef(new Map<CopyTarget, HTMLElement>());
-  const mcpAddress = `${window.location.origin}/mcp`;
-
-  useEffect(() => () => {
-    if (copiedResetTimer.current !== null) clearTimeout(copiedResetTimer.current);
-  }, []);
-
-  const registerValue = (target: CopyTarget) => (element: HTMLElement | null): void => {
-    if (element === null) valueElements.current.delete(target);
-    else valueElements.current.set(target, element);
-  };
-
-  const copy = async (value: string, target: CopyTarget): Promise<void> => {
-    setFailure(null);
-    if (!await writeClipboard(value)) {
-      setCopiedTarget(null);
-      setFailure(manualCopyMessage(target === "remote" ? "address" : "command"));
-      selectForManualCopy(valueElements.current.get(target) ?? null);
-      return;
-    }
-    setCopiedTarget(target);
-    if (copiedResetTimer.current !== null) clearTimeout(copiedResetTimer.current);
-    copiedResetTimer.current = setTimeout(
-      () => setCopiedTarget(null),
-      copiedResetMilliseconds,
-    );
-  };
-
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
@@ -56,27 +12,13 @@ export function McpScreen({administrator}: {readonly administrator: boolean}) {
         title="Connect agents with MCP"
       />
 
-      <ConnectedAgents />
-
-      {failure === null ? null : (
-        <p className="as-settings-notice px-4 py-3 text-sm" data-tone="danger" role="alert">
-          {failure}
-        </p>
-      )}
-
       <div className="grid gap-4 xl:grid-cols-2">
         <ConnectionCard
           description="Run this on the computer where Artifact Server and your AI client are installed. It detects Codex, Claude Code, Cursor, or VS Code, updates the client configuration, and verifies the connection."
           eyebrow="Local installation"
           title="Connect automatically"
         >
-          <CopyableValue
-            copied={copiedTarget === "local"}
-            label="Copy local connection command"
-            onCopy={() => void copy("artifactserver connect", "local")}
-            value="artifactserver connect"
-            valueRef={registerValue("local")}
-          />
+          <CopyField format="code" label="local connection command" value="artifactserver connect" />
           <p className="text-xs leading-5 text-muted-foreground text-pretty">
             If more than one supported client is installed, add its name: <code>codex</code>,{" "}
             <code>claude</code>, <code>cursor</code>, or <code>vscode</code>.
@@ -88,13 +30,7 @@ export function McpScreen({administrator}: {readonly administrator: boolean}) {
           eyebrow="Team or remote server"
           title="Connect with the server address"
         >
-          <CopyableValue
-            copied={copiedTarget === "remote"}
-            label="Copy MCP server address"
-            onCopy={() => void copy(mcpAddress, "remote")}
-            value={mcpAddress}
-            valueRef={registerValue("remote")}
-          />
+          <CopyField format="code" label="MCP server address" value={`${window.location.origin}/mcp`} />
           <p className="text-xs leading-5 text-muted-foreground text-pretty">
             If the client cannot use browser authentication, ask an administrator for a scoped
             API key. Never paste a key into chat.
@@ -116,13 +52,7 @@ export function McpScreen({administrator}: {readonly administrator: boolean}) {
             Inspect the managed service and client registration without changing either one.
           </p>
         </header>
-        <CopyableValue
-          copied={copiedTarget === "doctor"}
-          label="Copy connection check command"
-          onCopy={() => void copy("artifactserver doctor", "doctor")}
-          value="artifactserver doctor"
-          valueRef={registerValue("doctor")}
-        />
+        <CopyField format="code" label="connection check command" value="artifactserver doctor" />
         <p className="text-xs leading-5 text-muted-foreground text-pretty">
           To remove a managed local connection, run <code>artifactserver disconnect</code>.
         </p>
@@ -138,13 +68,7 @@ export function McpScreen({administrator}: {readonly administrator: boolean}) {
             on its computer. Artifact bytes are never copied into MCP tool arguments.
           </p>
         </header>
-        <CopyableValue
-          copied={copiedTarget === "skill"}
-          label="Copy skill installation command"
-          onCopy={() => void copy("npx skills add plannotator/artifact-server", "skill")}
-          value="npx skills add plannotator/artifact-server"
-          valueRef={registerValue("skill")}
-        />
+        <CopyField format="code" label="skill installation command" value="npx skills add plannotator/artifact-server" />
       </section>
     </div>
   );
@@ -164,51 +88,11 @@ function ConnectionCard({
   return (
     <section className="flex flex-col gap-5 border p-5 sm:p-6">
       <header className="grid gap-2">
-        <p className="text-[0.8125rem] font-medium text-muted-foreground">{eyebrow}</p>
+        <p className="font-mono text-xs font-semibold text-primary uppercase">{eyebrow}</p>
         <h2 className="font-heading text-xl font-semibold text-balance">{title}</h2>
         <p className="text-sm leading-6 text-muted-foreground text-pretty">{description}</p>
       </header>
       <div className="mt-auto grid gap-3">{children}</div>
     </section>
-  );
-}
-
-function CopyableValue({
-  copied,
-  label,
-  onCopy,
-  value,
-  valueRef,
-}: {
-  readonly copied: boolean;
-  readonly label: string;
-  readonly onCopy: () => void;
-  readonly value: string;
-  readonly valueRef: (element: HTMLElement | null) => void;
-}) {
-  return (
-    <div className="as-settings-copyable flex min-w-0 items-stretch border bg-muted/30">
-      <code
-        className="min-w-0 flex-1 px-3 py-2.5 text-xs leading-5 break-all"
-        ref={valueRef}
-      >
-        {value}
-      </code>
-      <Button
-        aria-label={copied ? "Copied" : label}
-        className="shrink-0 border-y-0 border-r-0"
-        onClick={onCopy}
-        size="sm"
-        type="button"
-        variant="outline"
-      >
-        <HugeiconsIcon
-          aria-hidden="true"
-          icon={copied ? Tick02Icon : Copy01Icon}
-          strokeWidth={1.8}
-        />
-        {copied ? "Copied" : "Copy"}
-      </Button>
-    </div>
   );
 }

@@ -10,6 +10,13 @@ import type {
 import type { InteractiveIdentityProvider } from "../application/interactive-login.js";
 import type { Clock } from "../core/ports.js";
 import type {BrowserAccess} from "../core/browser-access.js";
+import type {GroupRolePolicy} from "../core/group-role-policy.js";
+import type {
+  DirectorySyncReport,
+  MemberDirectory,
+} from "../application/directory-sync.js";
+import {runDirectorySyncPass} from "../lifecycle/directory-sync.js";
+import type {ExternalIdentityAdmissionPolicy} from "../core/installation-identity.js";
 import { SystemClock, SystemIdGenerator } from "../core/system.js";
 import { createHttpApp } from "../http/create-http-app.js";
 import type {
@@ -83,6 +90,7 @@ export interface LocalRuntimeConfig {
   readonly apiOAuthResource?: ApiOAuthResourceConfiguration;
   readonly applicationOrigin?: string;
   readonly bootstrapAdministratorEmail?: string;
+  readonly externalIdentityAdmissionPolicy?: ExternalIdentityAdmissionPolicy;
   readonly browserAccess: BrowserAccess;
   readonly clock?: Clock;
   readonly completedRequestLogSampleRate?: number;
@@ -94,6 +102,8 @@ export interface LocalRuntimeConfig {
   readonly externalMcpBearerVerifier?: BearerCredentialVerifier;
   readonly externalMcpOAuthVerifier?: ExternalMcpBearerVerifier;
   readonly gitHistory?: NodeGitHistoryConfiguration;
+  /** Issuer groups that admit people and set their role, when configured. */
+  readonly groupRolePolicy?: GroupRolePolicy | null;
   /** Optional provider seam for real-boundary tests; production composes REST. */
   readonly gitHistoryHealthProbe?: GitHistoryProviderHealthProbe;
   /** Complete provider seam for conformance tests; production composes REST and Git. */
@@ -109,6 +119,7 @@ export interface LocalRuntimeConfig {
   readonly runtimeLifecycle?: RuntimeLifecycle;
   readonly installationId?: string;
   readonly serviceVersion?: string;
+  readonly sessionLifetimeMilliseconds?: number;
   readonly stagingCleanupPolicy?: StagingCleanupPolicy;
   /** Overrides the compiled web bundle directory; used by tests. */
   readonly webAssetsRoot?: string;
@@ -118,6 +129,11 @@ export interface LocalRuntime {
   readonly app: ReturnType<typeof createHttpApp>;
   cleanupStaging(limit: number): Promise<ExpiredStagingCleanupReport>;
   close(): Promise<void>;
+  /** Make the members match one directory under the given group roles. */
+  syncDirectory(
+    directory: MemberDirectory,
+    policy: GroupRolePolicy,
+  ): Promise<DirectorySyncReport>;
 }
 
 export async function createLocalRuntime(
@@ -223,6 +239,7 @@ export async function createLocalRuntime(
     externalApiBearerVerifier: config.externalApiBearerVerifier ?? null,
     externalMcpBearerVerifier: config.externalMcpBearerVerifier ?? null,
     externalMcpOAuthVerifier: config.externalMcpOAuthVerifier ?? null,
+    groupRolePolicy: config.groupRolePolicy ?? null,
     ids: new SystemIdGenerator(),
     identityRepository,
     installationId,
@@ -236,9 +253,13 @@ export async function createLocalRuntime(
     protectBootstrapAdministrator:
       config.browserAccess.mode === browserAccessModes.localOwner,
     repository,
+    sessionLifetimeMilliseconds: config.sessionLifetimeMilliseconds,
     staging,
     stagingCleanupPolicy,
   };
+  if (config.externalIdentityAdmissionPolicy !== undefined) {
+    Object.assign(applicationAdapters, {externalIdentityAdmissionPolicy: config.externalIdentityAdmissionPolicy});
+  }
   if (gitHistoryProvider !== null) {
     Object.assign(applicationAdapters, {gitHistoryProvider});
   }
@@ -331,6 +352,8 @@ export async function createLocalRuntime(
     return {
       app,
       cleanupStaging: (limit) => runStagingCleanupPass(applicationRuntime, limit),
+      syncDirectory: (directory, policy) =>
+        runDirectorySyncPass(applicationRuntime, directory, policy),
       close: async () => {
         if (closeCleanupSchedule !== null) await closeCleanupSchedule();
         if (gitHistoryWorker !== null) await gitHistoryWorker.close();

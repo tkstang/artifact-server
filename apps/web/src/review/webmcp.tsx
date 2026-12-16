@@ -95,13 +95,14 @@ export function webmcpEnabled(): boolean {
   }
 }
 
-function setWebmcpEnabled(enabled: boolean): void {
+function setWebmcpEnabled(enabled: boolean): boolean {
   try {
     window.localStorage.setItem(storageKey, enabled ? "on" : "off");
   } catch {
-    // Preference storage is best-effort, exactly like the theme.
+    return false;
   }
   window.dispatchEvent(new Event(changeEvent));
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -608,56 +609,41 @@ export function useWebmcp(ref: BindingsRef): void {
   }, [enabled, ref]);
 }
 
-/**
- * Whether this browser provides WebMCP, by the same check registration uses.
- * Display only: registration still reads the model context itself.
- */
-export function webmcpAvailable(): boolean {
-  return readModelContext() !== null;
-}
-
-/**
- * The per-user browser-agent preference shown on the WebMCP settings page,
- * with whether this browser can act on it. The preference is stored either
- * way; without a model context nothing registers, exactly as before.
- */
+/** The per-user browser-agent preference shown on the WebMCP settings page. */
 export function WebmcpSettingsCard() {
   const [enabled, setEnabled] = useState(webmcpEnabled);
-  const [available] = useState(webmcpAvailable);
+  const [failed, setFailed] = useState(false);
+  const available = readModelContext() !== null;
   return (
-    <div className="as-settings__webmcp-card">
-      <p
-        className="as-settings__webmcp-status"
-        data-available={available}
-        id="webmcp-availability"
-      >
-        <span aria-hidden="true" />
-        {available ? "Available in this browser" : "Not available in this browser"}
-      </p>
+    <div className="grid max-w-3xl gap-4">
       <label className="as-settings__webmcp">
         <input
-          aria-describedby="webmcp-availability"
+          aria-describedby="browser-tools-state"
           checked={enabled}
           onChange={(event) => {
-            setEnabled(event.currentTarget.checked);
-            setWebmcpEnabled(event.currentTarget.checked);
+            const next = event.currentTarget.checked;
+            const saved = setWebmcpEnabled(next);
+            if (saved) setEnabled(next);
+            setFailed(!saved);
           }}
           type="checkbox"
         />
         <span>
           <strong>Browser agent tools</strong>
           <small>
-            Your preference: let a browser-resident AI agent operate Review through WebMCP tools
-            in this session. Dispatching to coding agents stays a human action.
+            Allow an agent in this browser to read a review, reply to comments and resolve threads.
+            Only you can send comments to a coding agent.
           </small>
         </span>
       </label>
-      {available ? null : (
-        <p className="as-settings__webmcp-note">
-          This browser does not provide WebMCP, so no tools are offered here. Your preference is
-          saved and takes effect in a browser that supports it.
-        </p>
-      )}
+      <p className="text-sm" id="browser-tools-state" role="status">
+        {!available
+          ? "WebMCP is unavailable in this browser. Your preference applies when a browser supports it."
+          : enabled
+            ? "WebMCP is available. Tools are enabled when you open Review."
+            : "WebMCP is available. Tools are off for this browser profile."}
+      </p>
+      {failed ? <p className="text-sm text-destructive" role="alert">Couldn’t save this preference. Check browser storage and try again.</p> : null}
     </div>
   );
 }

@@ -5,13 +5,13 @@ Use these guides to install, connect, operate, and extend Artifact Server.
 ## Start here
 
 - [Deployment](./deployment.md)
-- [Review guide](./review.md)
 - [MCP and AI agents](./mcp.md)
 - [Pi live feedback extension](../integrations/pi/README.md)
 - [OpenCode extension](../integrations/opencode/README.md)
 - [Claude Code channel bridge](../integrations/claude-channel/README.md)
 - [Agent bridge protocol](./agent-bridge-protocol.md)
 - [Command-line interface](./cli.md)
+- [Review mode](./review-mode.md)
 - [Cloudflare Artifacts integration status](./cloudflare-artifacts.md)
 - [Security](../SECURITY.md)
 

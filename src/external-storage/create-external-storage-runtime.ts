@@ -8,6 +8,13 @@ import type {
 import type {InteractiveIdentityProvider} from "../application/interactive-login.js";
 import type {Clock} from "../core/ports.js";
 import type {BrowserAccess} from "../core/browser-access.js";
+import type {GroupRolePolicy} from "../core/group-role-policy.js";
+import type {
+  DirectorySyncReport,
+  MemberDirectory,
+} from "../application/directory-sync.js";
+import {runDirectorySyncPass} from "../lifecycle/directory-sync.js";
+import type {ExternalIdentityAdmissionPolicy} from "../core/installation-identity.js";
 import {SystemClock, SystemIdGenerator} from "../core/system.js";
 import {createHttpApp} from "../http/create-http-app.js";
 import type {
@@ -22,7 +29,10 @@ import {
 } from "../observability/application-observability.js";
 import {createApplicationLayer} from "../local/create-local-application-layer.js";
 import {PostgresArtifactRepository} from "../storage/postgres-artifact-repository.js";
-import {PostgresDatabase} from "../storage/postgres-database.js";
+import {
+  PostgresDatabase,
+  type PostgresAuthentication,
+} from "../storage/postgres-database.js";
 import {PostgresIdentityRepository} from "../storage/postgres-identity-repository.js";
 import type {
   ObjectStorageProvider,
@@ -70,10 +80,13 @@ export interface ExternalStorageRuntimeConfig {
   readonly apiOAuthResource?: ApiOAuthResourceConfiguration;
   readonly applicationOrigin?: string;
   readonly bootstrapAdministratorEmail: string;
+  readonly externalIdentityAdmissionPolicy?: ExternalIdentityAdmissionPolicy;
   readonly browserAccess: Extract<BrowserAccess, {readonly mode: "private_team"}>;
   readonly clock?: Clock;
   readonly completedRequestLogSampleRate?: number;
   readonly contentDomain: string;
+  /** Defaults to password authentication through the database URL. */
+  readonly databaseAuthentication?: PostgresAuthentication;
   readonly databaseUrl: Redacted.Redacted;
   readonly externalApiBearerVerifier?: BearerCredentialVerifier;
   readonly externalMcpBearerVerifier?: BearerCredentialVerifier;
@@ -83,6 +96,8 @@ export interface ExternalStorageRuntimeConfig {
   readonly gitHistoryHealthProbe?: GitHistoryProviderHealthProbe;
   /** Complete provider seam for conformance tests; production composes REST and Git. */
   readonly gitHistoryProvider?: GitHistoryProvider;
+  /** Issuer groups that admit people and set their role, when configured. */
+  readonly groupRolePolicy?: GroupRolePolicy | null;
   readonly installationId: string;
   readonly interactiveIdentityProvider?: InteractiveIdentityProvider;
   readonly localBootstrapCredential?: Redacted.Redacted;
@@ -91,6 +106,7 @@ export interface ExternalStorageRuntimeConfig {
   readonly postgresMaxConnections?: number;
   readonly runtimeLifecycle?: RuntimeLifecycle;
   readonly serviceVersion?: string;
+  readonly sessionLifetimeMilliseconds?: number;
   readonly stagingCleanupPolicy?: StagingCleanupPolicy;
 }
 
@@ -99,6 +115,11 @@ export interface ExternalStorageRuntime {
   readonly app: ReturnType<typeof createHttpApp>;
   cleanupStaging(limit: number): Promise<ExpiredStagingCleanupReport>;
   close(): Promise<void>;
+  /** Make the members match one directory under the given group roles. */
+  syncDirectory(
+    directory: MemberDirectory,
+    policy: GroupRolePolicy,
+  ): Promise<DirectorySyncReport>;
 }
 
 /** Connect external providers, validate migrations, verify readiness, and build the app. */
@@ -114,6 +135,7 @@ export async function createExternalStorageRuntime(
   );
   const database = await PostgresDatabase.open({
     applicationName: `artifact-server:${config.installationId}`,
+    authentication: config.databaseAuthentication,
     maxConnections: config.postgresMaxConnections ?? 10,
     url: config.databaseUrl,
   }, "validate");
@@ -167,6 +189,7 @@ export async function createExternalStorageRuntime(
       externalApiBearerVerifier: config.externalApiBearerVerifier ?? null,
       externalMcpBearerVerifier: config.externalMcpBearerVerifier ?? null,
       externalMcpOAuthVerifier: config.externalMcpOAuthVerifier ?? null,
+      groupRolePolicy: config.groupRolePolicy ?? null,
       ids: new SystemIdGenerator(),
       identityRepository,
       installationId: config.installationId,
@@ -175,9 +198,13 @@ export async function createExternalStorageRuntime(
       localBootstrapCredential: config.localBootstrapCredential ?? null,
       protectBootstrapAdministrator: false,
       repository,
+      sessionLifetimeMilliseconds: config.sessionLifetimeMilliseconds,
       staging,
       stagingCleanupPolicy,
     };
+    if (config.externalIdentityAdmissionPolicy !== undefined) {
+      Object.assign(applicationAdapters, {externalIdentityAdmissionPolicy: config.externalIdentityAdmissionPolicy});
+    }
     if (gitHistoryProvider !== null) {
       Object.assign(applicationAdapters, {gitHistoryProvider});
     }
@@ -258,6 +285,8 @@ export async function createExternalStorageRuntime(
         ? appDependencies
         : {...appDependencies, runtimeLifecycle: config.runtimeLifecycle}),
       cleanupStaging: (limit) => runStagingCleanupPass(readyRuntime, limit),
+      syncDirectory: (directory, policy) =>
+        runDirectorySyncPass(readyRuntime, directory, policy),
       close: async () => {
         if (closeCleanupSchedule !== null) await closeCleanupSchedule();
         if (gitHistoryWorker !== null) await gitHistoryWorker.close();

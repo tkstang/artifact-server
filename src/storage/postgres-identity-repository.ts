@@ -212,6 +212,45 @@ export class PostgresIdentityRepository implements BootstrapManagedApiKeyReposit
     }));
   }
 
+  async findMemberByEmail(
+    installationId: string,
+    email: string,
+  ): Promise<InstallationMember | null> {
+    this.#assertInstallationScope(installationId);
+    return this.#database.run(Effect.gen({self: this}, function*() {
+      const sql = yield* SqlClient;
+      const rows = yield* sql.unsafe<object>(memberSelect(
+        "WHERE installation_id = $1 AND email = $2",
+      ), [installationId, email]);
+      return memberRowSchema.nullable().parse(rows[0] ?? null);
+    }));
+  }
+
+  async findMemberByExternalIdentity(
+    installationId: string,
+    provider: string,
+    subject: string,
+  ): Promise<InstallationMember | null> {
+    this.#assertInstallationScope(installationId);
+    return this.#database.run(Effect.gen({self: this}, function*() {
+      const sql = yield* SqlClient;
+      const rows = yield* sql.unsafe<object>(
+        `SELECT member.id, member.installation_id AS "installationId",
+          member.email, member.display_name AS "displayName", member.role,
+          member.status, member.created_at AS "createdAt",
+          member.updated_at AS "updatedAt"
+         FROM external_identities AS external
+         JOIN installation_members AS member
+           ON member.installation_id = external.installation_id
+          AND member.id = external.member_id
+         WHERE member.installation_id = $1 AND external.provider = $2
+           AND external.subject = $3`,
+        [installationId, provider, subject],
+      );
+      return memberRowSchema.nullable().parse(rows[0] ?? null);
+    }));
+  }
+
   async bindExternalIdentity(command: BindExternalIdentityRecord): Promise<void> {
     const installationId = this.#installationId;
     const existingMember = await this.findMember(
@@ -291,6 +330,102 @@ export class PostgresIdentityRepository implements BootstrapManagedApiKeyReposit
             AND principal_kind = ${principalKinds.human}
             AND principal_id = ${memberId}`;
         return {...existing, status: memberStatuses.inactive, updatedAt};
+      }));
+    }));
+  }
+
+  async activateMember(
+    installationId: string,
+    memberId: string,
+    updatedAt: string,
+  ): Promise<InstallationMember> {
+    this.#assertInstallationScope(installationId);
+    return this.#database.run(Effect.gen({self: this}, function*() {
+      const sql = yield* SqlClient;
+      return yield* sql.withTransaction(Effect.gen({self: this}, function*() {
+        yield* sql`SELECT pg_advisory_xact_lock(
+          hashtextextended(${`artifact-server:member-policy:${installationId}`}, 0)
+        )`;
+        const existing = yield* this.#findMember(installationId, memberId, true);
+        if (existing === null) {
+          return yield* new IdentityNotFound({message: "The member does not exist."});
+        }
+        yield* sql`UPDATE installation_members
+          SET status = ${memberStatuses.active}, updated_at = ${updatedAt}
+          WHERE installation_id = ${installationId} AND id = ${memberId}`;
+        // Sessions and API keys stay revoked by the earlier deactivation:
+        // the member signs in again and issues fresh keys.
+        return {...existing, status: memberStatuses.active, updatedAt};
+      }));
+    }));
+  }
+
+  async updateMemberDisplayName(
+    installationId: string,
+    memberId: string,
+    displayName: string,
+    updatedAt: string,
+  ): Promise<InstallationMember> {
+    this.#assertInstallationScope(installationId);
+    return this.#database.run(Effect.gen({self: this}, function*() {
+      const sql = yield* SqlClient;
+      return yield* sql.withTransaction(Effect.gen({self: this}, function*() {
+        yield* sql`SELECT pg_advisory_xact_lock(
+          hashtextextended(${`artifact-server:member-policy:${installationId}`}, 0)
+        )`;
+        const existing = yield* this.#findMember(installationId, memberId, true);
+        if (existing === null) {
+          return yield* new IdentityNotFound({message: "The member does not exist."});
+        }
+        yield* sql`UPDATE installation_members
+          SET display_name = ${displayName}, updated_at = ${updatedAt}
+          WHERE installation_id = ${installationId} AND id = ${memberId}`;
+        return {...existing, displayName, updatedAt};
+      }));
+    }));
+  }
+
+  async updateMemberRole(
+    installationId: string,
+    memberId: string,
+    role: InstallationMember["role"],
+    updatedAt: string,
+  ): Promise<InstallationMember> {
+    this.#assertInstallationScope(installationId);
+    return this.#database.run(Effect.gen({self: this}, function*() {
+      const sql = yield* SqlClient;
+      return yield* sql.withTransaction(Effect.gen({self: this}, function*() {
+        yield* sql`SELECT pg_advisory_xact_lock(
+          hashtextextended(${`artifact-server:member-policy:${installationId}`}, 0)
+        )`;
+        const existing = yield* this.#findMember(installationId, memberId, true);
+        if (existing === null) {
+          return yield* new IdentityNotFound({message: "The member does not exist."});
+        }
+        if (
+          existing.status === memberStatuses.active &&
+          existing.role === membershipRoles.administrator &&
+          role === membershipRoles.member
+        ) {
+          const rows = yield* sql.unsafe<object>(
+            `SELECT COUNT(*) AS count FROM installation_members
+             WHERE installation_id = $1 AND role = $2 AND status = $3`,
+            [
+              installationId,
+              membershipRoles.administrator,
+              memberStatuses.active,
+            ],
+          );
+          if (countRowSchema.parse(rows[0]).count <= 1) {
+            return yield* new IdentityConflict({
+              message: "The installation must retain one active administrator.",
+            });
+          }
+        }
+        yield* sql`UPDATE installation_members
+          SET role = ${role}, updated_at = ${updatedAt}
+          WHERE installation_id = ${installationId} AND id = ${memberId}`;
+        return {...existing, role, updatedAt};
       }));
     }));
   }
