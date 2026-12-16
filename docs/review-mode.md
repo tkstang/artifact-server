@@ -73,4 +73,4 @@ Add `mode=interact` or `mode=annotate` to a Review URL. For example, add `&mode=
 
 The initial mode is chosen in this order: a valid link override, the artifact's stored default, then `annotate`. An invalid mode value is ignored. Review navigation preserves a valid override, and browser back and forward restore it. Changing the mode with the toggle or Escape does not change the stored default. Refreshing Review data or changing the selected version does not reset a manual choice.
 
-Mode selection changes HTML Review interaction only. It does not change artifact access, sandboxing, raw-content links, or the presentation of image and video previews.
+Mode selection changes how you interact with HTML pages and Markdown Preview in Review, and nothing else. It does not change artifact access, sandboxing, raw-content links, or the presentation of image and video previews.

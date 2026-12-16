@@ -5356,14 +5356,14 @@ requirements:
     source: {file: artifact-server-product-spec.html, anchor: markdown-contents}
     acceptance:
       behavior: {id: MOL-001-B, description: "Toggle the outline and follow its links by pointer and keyboard in Annotate and Interact modes without opening a comment, in dawn and moon with axe passing on the document, and at 390 px without horizontal overflow; a titled image shows its caption and an untitled one shows none."}
-      failure: {id: MOL-001-F, description: "Heading and title markup stays literal text, authored HTML cannot imitate the outline, an authored fragment link still opens a comment in Annotate mode, and a one-heading document has no outline."}
+      failure: {id: MOL-001-F, description: "Heading and title markup stays literal text, authored HTML cannot imitate the outline, an authored fragment link still opens a comment in Annotate mode, a Shift-click on an outline entry adds nothing to an open draft, a drag-selected authored link with the same destination and label as an outline entry keeps its marker after a reload, and a one-heading document has no outline."}
     deployments: *all
     status: behavior_verified
-    proof_gap: Local Chromium evidence proves the outline and captions. Outline size is not capped, so a 1 MiB document with thousands of headings sanitizes a longer outline; MDV-004-F still passes its bound but no controlled baseline was recorded. Team-deployment evidence remains unrecorded.
+    proof_gap: Local Chromium evidence proves the outline and captions. The same run records MDV-001 through MDV-004 and the Review fragment-link tests passing with the outline in place, including MDV-004-F's 1 MiB render bound. Outline size is not capped, so a document with thousands of headings builds a longer outline in the document script; no controlled baseline was recorded for that case. Team-deployment evidence remains unrecorded.
     depends_on: [MDV-001, MDV-004]
     evidence:
       - deployment: local
         tests: [MOL-001-B, MOL-001-F]
         result: pass
         run: project/evidence/mol-001-markdown-contents-browser.json
-        recorded_at: "2026-12-16T21:47:00.826Z"
+        recorded_at: "2026-12-16T22:38:21.401Z"

@@ -80,7 +80,7 @@ test("MOL-001-B: the Contents outline navigates by pointer and keyboard in both 
     const contents = document.getByRole("navigation", {name: "Contents"});
     await expect(contents).toBeVisible();
     // The outline opens the document and starts collapsed.
-    expect(await document.locator(".markdown-body > :first-child").getAttribute("aria-label")).toBe("Contents");
+    await expect(document.locator(".markdown-body > :first-child").getByRole("navigation", {name: "Contents"})).toHaveCount(1);
     const summary = contents.getByText("Contents", {exact: true});
     const links = contents.getByRole("link");
     await expect(links).toHaveCount(0);
@@ -162,10 +162,10 @@ test("MOL-001-F: authored links stay commentable, authored markup cannot imitate
     const hostile = `${guide}
 ## <img src=x onerror="parent.postMessage('owned','*')"> & "quoted" heading
 
-<nav data-markdown-contents><a href="#closing-notes">Spoofed outline</a></nav>
+<div data-markdown-contents-host><a href="#closing-notes">Spoofed outline</a></div>
 
 ![Trap](map.svg "<b>bold</b> caption")
-`;
+`.replace("Introduction paragraph.", "Introduction paragraph.\n\nTiming lives in [Tide tables](#tide-tables) below.");
     const {artifactId, url} = await publishGuide(fixture, hostile, "mol-001-contents-hostile");
     await localLogin(fixture);
     await page.goto(url);
@@ -176,8 +176,8 @@ test("MOL-001-F: authored links stay commentable, authored markup cannot imitate
     // Heading markup is outline text only.
     await expect(contents.getByRole("link").last()).toHaveText(`<img src=x onerror="parent.postMessage('owned','*')"> & "quoted" heading`);
     await expect(contents.locator("img")).toHaveCount(0);
-    await expect(document.locator("[data-markdown-contents]")).toHaveCount(1);
-    await expect(document.getByText('<nav data-markdown-contents><a href="#closing-notes">Spoofed outline</a></nav>')).toBeVisible();
+    await expect(document.locator("[data-markdown-contents-host]")).toHaveCount(1);
+    await expect(document.getByText('<div data-markdown-contents-host><a href="#closing-notes">Spoofed outline</a></div>')).toBeVisible();
     await expect(document.locator(".markdown-figure__caption").last()).toHaveText("<b>bold</b> caption");
     await expect(document.locator(".markdown-figure b")).toHaveCount(0);
 
@@ -188,9 +188,57 @@ test("MOL-001-F: authored links stay commentable, authored markup cannot imitate
     await expect(composer).toBeVisible();
     expect(await document.locator("html").evaluate(() => window.location.hash)).toBe(hashBefore);
     await composer.fill("Authored link feedback");
+
+    // A modified click on a Contents entry never reaches the open draft, even
+    // with Shift, which adds a target anywhere else on the page.
+    const targets = page.getByRole("list", {name: "Selected targets"});
+    await expect(targets.getByRole("listitem")).toHaveCount(1);
+    await contents.getByRole("link", {name: "Tide tables"}).click({modifiers: ["Shift"]});
+    await document.getByText("Introduction paragraph.", {exact: true}).click({modifiers: ["Shift"]});
+    await expect(targets.getByRole("listitem")).toHaveCount(2);
+    await expect(targets.getByRole("listitem").nth(1)).toContainText("Introduction paragraph.");
+    expect(await document.locator("html").evaluate(() => window.location.hash)).toBe(hashBefore);
+    await expect(composer).toHaveValue("Authored link feedback");
     await page.getByRole("button", {name: "Post comment", exact: true}).click();
     await expect(page.getByRole("article").filter({hasText: "Authored link feedback"})).toBeVisible();
-    expect(await listThreadsOverApi(fixture, artifactId)).toHaveLength(1);
+    const [authoredJump] = await listThreadsOverApi(fixture, artifactId);
+    expect(authoredJump?.anchor).toMatchObject({
+      htmlAdditionalTargets: [{text: "Introduction paragraph."}],
+      originalText: "Authored jump",
+    });
+
+    // An authored link with the same destination and label as a Contents
+    // entry keeps its comment after a reload. A drag selection stores only its
+    // text, so the restore takes the first occurrence in the document; the twin
+    // comes before the heading, so only the outline could precede it.
+    const twin = document.locator("p").filter({hasText: "Timing lives in"}).getByRole("link", {name: "Tide tables"});
+    await twin.scrollIntoViewIfNeeded();
+    const twinBox = await twin.boundingBox();
+    if (twinBox === null) throw new Error("Missing the authored twin link");
+    // Drag from just after the link back to its first letter, selecting only its label.
+    await page.mouse.move(twinBox.x + twinBox.width + 1, twinBox.y + twinBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(twinBox.x + twinBox.width / 2, twinBox.y + twinBox.height / 2, {steps: 5});
+    await page.mouse.move(twinBox.x + 1, twinBox.y + twinBox.height / 2, {steps: 5});
+    await page.mouse.up();
+    await expect(composer).toBeVisible();
+    await composer.fill("Twin link feedback");
+    await page.getByRole("button", {name: "Post comment", exact: true}).click();
+    await expect(page.getByRole("article").filter({hasText: "Twin link feedback"})).toBeVisible();
+    const twinThread = (await listThreadsOverApi(fixture, artifactId)).find((thread) => thread.body === "Twin link feedback");
+    expect(twinThread?.anchor).toMatchObject({originalText: "Tide tables"});
+    await page.reload();
+    await twin.scrollIntoViewIfNeeded();
+    const markers = document.locator("button[data-plannotator-marker]");
+    // Two markers for the two-target comment, one for the twin.
+    await expect(markers).toHaveCount(3);
+    await expect.poll(async () => {
+      const link = await twin.boundingBox();
+      if (link === null) return false;
+      const boxes = await Promise.all((await markers.all()).map((marker) => marker.boundingBox()));
+      return boxes.some((box) => box !== null
+        && Math.abs(box.y + box.height / 2 - (link.y + link.height / 2)) < link.height);
+    }).toBe(true);
 
     // One heading is not enough for an outline.
     const short = await publishNew(fixture.server, fixture.installation, {

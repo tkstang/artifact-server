@@ -1898,10 +1898,14 @@
                   outline. Its entries are the heading texts, as plain text, and each links to its
                   heading in the same document. The outline works by pointer and keyboard in both
                   Annotate and Interact modes and never becomes a comment target; authored links
-                  in the document keep their usual comment behavior. An image with a Markdown title
-                  shows that title as a plain-text caption below it. The outline and captions are
-                  part of the single render and pass through the same sanitizer as the rest of the
-                  document.
+                  in the document keep their usual comment behavior. No click inside the outline,
+                  with or without a modifier key, starts a comment or adds a target to an open one.
+                  The document script builds the outline from the sanitized headings in a layer
+                  that comment anchors and restored-comment text search do not read, so an authored
+                  link or passage that repeats an entry keeps its comments after a reload. An image
+                  with a Markdown title shows that title as a plain-text caption below it. Captions
+                  are part of the single render and pass through the same sanitizer as the rest of
+                  the document.
                 </p>
               </div>
             </article>
