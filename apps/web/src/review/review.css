@@ -1271,12 +1271,6 @@ select:focus-visible {
   flex: 0 1 auto;
 }
 
-/* A reply header is a grid item; without this, a long tagged name widens it
-   past the card instead of truncating. */
-.as-comment-replies header:has(> [data-author-kind="agent"]) {
-  min-width: 0;
-}
-
 .as-app-footer {
   align-items: center;
   color: var(--as-muted);
@@ -3101,10 +3095,13 @@ select:focus-visible {
   min-width: 0;
 }
 
+/* A reply header is a grid item; without min-width: 0 a long author name
+   widens it past the card instead of truncating. */
 .as-comment-replies header {
   align-items: center;
   display: flex;
   gap: 0.5rem;
+  min-width: 0;
 }
 
 .as-comment-replies header strong {

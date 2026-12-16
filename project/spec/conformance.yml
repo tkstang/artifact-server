@@ -2865,7 +2865,7 @@ requirements:
         tests: [ATG-001-B, ATG-001-F]
         result: pass
         run: project/evidence/atg-001-agent-author-tag-browser.json
-        recorded_at: "2026-12-16T22:41:32.116Z"
+        recorded_at: "2026-12-16T22:53:19.974Z"
 
   - id: CMT-020
     kind: constraint
