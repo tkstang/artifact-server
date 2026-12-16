@@ -115,6 +115,8 @@ function renderedText(root: Element): RenderedText {
     if (!isElementNode(node)) return;
     const element = node;
     if (element !== root && element.matches(".markdown-diagram__variant ~ .markdown-diagram__variant")) return;
+    // Style and script text is never rendered, so a selection never contains it.
+    if (element.localName === "style" || element.localName === "script") return;
     const separated = separatedElements.has(element.localName);
     if (separated) pendingSpace = true;
     for (let child = element.firstChild; child !== null; child = child.nextSibling) visit(child);

@@ -287,6 +287,26 @@ test.describe("Markdown source references on comments", () => {
       expect(ambiguous.anchor).toMatchObject({htmlAnchor: null});
       expect(storedSource([ambiguous], "Ambiguous selection feedback")).toBeUndefined();
 
+      // A diagram's style sheet is not rendered text, so it cannot make a
+      // selection across the diagram look unique.
+      const acrossDiagram = (await publishNew(fixture.server, fixture.installation, {
+        accessSetting: "account_required",
+        content: "Alpha\n\n~~~mermaid\nflowchart TD\n  A[Diagram]\n~~~\n\nBeta\n\nAlpha Diagram Beta\n",
+        idempotencyKey: "markdown-source-across-diagram", mediaType: "text/markdown", name: "Across a diagram",
+        path: "across.md",
+      })).body;
+      await page.goto(reviewUrl(fixture, acrossDiagram));
+      await expect(document.locator(".markdown-diagram svg:visible")).toHaveCount(1);
+      await dragSelect(
+        page,
+        document.getByText("Alpha", {exact: true}),
+        document.getByText("Beta", {exact: true}),
+      );
+      await postComment(page, "Across diagram feedback");
+      const across = threadWith(await listThreadsOverApi(fixture, acrossDiagram.artifact.id), "Across diagram feedback");
+      expect(across.anchor).toMatchObject({htmlAnchor: null});
+      expect(storedSource([across], "Across diagram feedback")).toBeUndefined();
+
       // An HTML page has no Markdown source: a frame's claim of one is dropped.
       const html = (await publishNew(fixture.server, fixture.installation, {
         accessSetting: "account_required", content: '<!doctype html><h1 id="title">Plain page</h1>',

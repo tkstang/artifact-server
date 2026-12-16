@@ -42,18 +42,57 @@ function countNewlines(text: string, start: number, end: number): number {
 }
 
 /**
- * Where `raw` starts in `text` with nothing but whitespace between `cursor`
- * and it, or -1. Blocks never skip ahead over text: a token whose `raw` Marked
+ * A link reference definition line. Marked consumes a definition whose label
+ * was already defined without emitting a token, along with the blank lines
+ * after it, so such lines can sit between one token and the next.
+ */
+const definitionLine = /^ {0,3}\[(?:[^\]\\\n]|\\.)+\]:[^\n]*(?:\n|$)/u;
+
+/** The length of a definition line starting at `at`, or 0 when none starts there. */
+function definitionAt(text: string, at: number): number {
+  if (at !== 0 && text.charAt(at - 1) !== "\n") return 0;
+  return definitionLine.exec(text.slice(at, text.indexOf("\n", at) + 1 || text.length))?.[0].length ?? 0;
+}
+
+/**
+ * Where `raw` starts in `text` with nothing between `cursor` and it but
+ * whitespace and link reference definitions Marked consumed silently, or -1.
+ * Blocks never skip ahead over other text: a token whose `raw` Marked
  * rewrote (some nested lazy blockquotes) must not match a later block that
  * happens to contain the same text.
  */
 function placeAt(text: string, raw: string, cursor: number): number {
   if (raw === "") return -1;
-  for (let at = cursor; at <= text.length; at += 1) {
+  let at = cursor;
+  while (at <= text.length) {
     if (text.startsWith(raw, at)) return at;
-    if (!/\s/u.test(text.charAt(at))) return -1;
+    const definition = definitionAt(text, at);
+    if (definition > 0) {
+      at += definition;
+    } else if (/\s/u.test(text.charAt(at))) {
+      at += 1;
+    } else {
+      return -1;
+    }
   }
   return -1;
+}
+
+/** Skip the definitions and blank lines Marked consumed without a token before `cursor`'s next token. */
+function skipSilentDefinitions(text: string, cursor: number): number {
+  let at = cursor;
+  for (;;) {
+    const definition = definitionAt(text, at);
+    if (definition > 0) {
+      at += definition;
+      continue;
+    }
+    if (at > cursor && text.charAt(at) === "\n") {
+      at += 1;
+      continue;
+    }
+    return at;
+  }
 }
 
 /**
@@ -157,7 +196,7 @@ export class MarkdownSourceMap {
       const at = lost ? -1 : placeAt(text, raw, cursor);
       if (at === -1) {
         if (topLevel) {
-          const next = Math.min(cursor + token.raw.length, text.length);
+          const next = Math.min(skipSilentDefinitions(text, cursor) + token.raw.length, text.length);
           line += countNewlines(text, cursor, next);
           cursor = next;
         } else {

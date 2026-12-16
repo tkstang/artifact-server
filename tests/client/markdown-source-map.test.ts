@@ -86,6 +86,16 @@ describe("MSP-001 Markdown source line references", () => {
     expect(blocks(`${rewritten}\nAfter\n`)).toEqual([[9, 9, "After"]]);
   });
 
+  it("places blocks after a repeated link definition that Marked consumed without a token", () => {
+    expect(blocks("[a]: /\n[a]: /\n\nAlpha\n\nAlpha\n\nAlpha\n")).toEqual([
+      [4, 4, "Alpha"],
+      [6, 6, "Alpha"],
+      [8, 8, "Alpha"],
+    ]);
+    // An unplaced top-level block after such a definition still leaves later blocks on their own lines.
+    expect(blocks("[a]: /\n[a]: /\n\n> > Deep\n> > More\nlazy\n\n> > > Deep\n> More\nlazy\n\nAfter\n")).toEqual([[12, 12, "After"]]);
+  });
+
   it("covers the blank lines in an unclosed fence's body", () => {
     expect(blocks("```\nx\n\n")).toEqual([[1, 3, "```\nx\n"]]);
   });

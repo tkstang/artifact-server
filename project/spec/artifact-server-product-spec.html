@@ -1914,7 +1914,8 @@
                   recorded text match, and whose text contains the comment's quoted text. A text
                   selection resolves only when its whitespace-collapsed text occurs exactly once in
                   the whole rendered document, read with a break at every block boundary as the
-                  browser reads a selection; the reference then covers the innermost block
+                  browser reads a selection and without style text no reader sees, such as a
+                  diagram's style sheet; the reference then covers the innermost block
                   containing that occurrence, which for a selection across several list items is
                   their list. When the target cannot be identified exactly (an element Review cannot
                   match in its render, selected text that occurs more than once or not at all, a
