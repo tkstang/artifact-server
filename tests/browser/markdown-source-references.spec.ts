@@ -33,6 +33,17 @@ async function commentOn(page: Page, target: Locator, body: string): Promise<voi
   await postComment(page, body);
 }
 
+/** Drag a text selection from the start of one element to the end of another. */
+async function dragSelect(page: Page, from: Locator, to: Locator): Promise<void> {
+  const start = await from.boundingBox();
+  const end = await to.boundingBox();
+  if (start === null || end === null) throw new Error("A selection end has no layout box.");
+  await page.mouse.move(start.x + 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x + end.width - 2, end.y + end.height / 2, {steps: 6});
+  await page.mouse.up();
+}
+
 function threadWith(threads: readonly CommentThread[], body: string): CommentThread {
   const thread = threads.find((candidate) => candidate.body === body);
   if (thread === undefined) throw new Error(`No stored thread says ${body}.`);
@@ -117,12 +128,7 @@ test.describe("Markdown source references on comments", () => {
 
       // A plain text selection has no element anchor; its one containing block still resolves.
       const intro = document.getByText("Intro paragraph for the plan.", {exact: true});
-      const box = await intro.boundingBox();
-      if (box === null) throw new Error("The intro paragraph has no layout box.");
-      await page.mouse.move(box.x + 2, box.y + box.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2, {steps: 6});
-      await page.mouse.up();
+      await dragSelect(page, intro, intro);
       await postComment(page, "Text selection feedback");
 
       const threads = await listThreadsOverApi(fixture, publication.artifact.id);
@@ -152,6 +158,18 @@ test.describe("Markdown source references on comments", () => {
       await page.reload();
       await expect(document.getByRole("heading", {name: "Release plan"})).toBeVisible();
       await expect(document.locator("button[data-plannotator-marker]")).toHaveCount(5);
+
+      // A selection across two items reads with a break between them, as Review's own text does.
+      await dragSelect(
+        page,
+        document.getByText("Check the nested item", {exact: true}),
+        document.getByText("Second nested", {exact: true}),
+      );
+      await postComment(page, "Cross-item selection feedback");
+      expect(storedSource(await listThreadsOverApi(fixture, publication.artifact.id), "Cross-item selection feedback")).toEqual({
+        endLine: 9, section: "Steps", sourceText: "  - Check the nested item\n  - Second nested", startLine: 8,
+        truncated: false,
+      });
     } finally { await stopBrowserFixture(fixture); }
   });
 
@@ -197,6 +215,15 @@ test.describe("Markdown source references on comments", () => {
         htmlAnchor: {selector: "#steps", tagName: "h2", text: "Release plan"}, originalText: "",
       }, 9_003);
       await postComment(page, "Mismatched text feedback");
+      // A text-bearing element claimed without its text, or with a quote it does not contain, is refused.
+      await sendSelection({
+        htmlAnchor: {selector: "#steps", tagName: "h2", text: ""}, originalText: "",
+      }, 9_005);
+      await postComment(page, "Missing text feedback");
+      await sendSelection({
+        htmlAnchor: {selector: "#steps", tagName: "h2", text: "Steps"}, originalText: "Release plan",
+      }, 9_006);
+      await postComment(page, "Foreign quote feedback");
       await commentOn(page, document.getByText("Repeat me.", {exact: true}).first(), "First version feedback");
 
       // A later version moves every line down; the old comment keeps its own version's lines.
@@ -218,6 +245,8 @@ test.describe("Markdown source references on comments", () => {
         htmlAnchor: {selector: "#not-in-this-document", tagName: "p", text: "Ghost"}, originalText: "Ghost",
       });
       expect(storedSource(threads, "Mismatched text feedback")).toBeUndefined();
+      expect(storedSource(threads, "Missing text feedback")).toBeUndefined();
+      expect(storedSource(threads, "Foreign quote feedback")).toBeUndefined();
       expect(threadWith(threads, "First version feedback").versionId).toBe(first.version.id);
       expect(storedSource(threads, "First version feedback")).toEqual({
         endLine: 12, section: "Steps", sourceText: "Repeat me.", startLine: 12, truncated: false,
@@ -240,6 +269,24 @@ test.describe("Markdown source references on comments", () => {
         startLine: 3, truncated: false,
       });
 
+      // Text that occurs more than once in the document cannot say which occurrence
+      // was selected: a drag across the first two paragraphs also reads as the third.
+      const repeated = (await publishNew(fixture.server, fixture.installation, {
+        accessSetting: "account_required", content: "Alpha\n\nBeta\n\nAlpha Beta\n",
+        idempotencyKey: "markdown-source-repeated-text", mediaType: "text/markdown", name: "Repeated text",
+        path: "repeated.md",
+      })).body;
+      await page.goto(reviewUrl(fixture, repeated));
+      await dragSelect(
+        page,
+        document.getByText("Alpha", {exact: true}),
+        document.getByText("Beta", {exact: true}),
+      );
+      await postComment(page, "Ambiguous selection feedback");
+      const ambiguous = threadWith(await listThreadsOverApi(fixture, repeated.artifact.id), "Ambiguous selection feedback");
+      expect(ambiguous.anchor).toMatchObject({htmlAnchor: null});
+      expect(storedSource([ambiguous], "Ambiguous selection feedback")).toBeUndefined();
+
       // An HTML page has no Markdown source: a frame's claim of one is dropped.
       const html = (await publishNew(fixture.server, fixture.installation, {
         accessSetting: "account_required", content: '<!doctype html><h1 id="title">Plain page</h1>',
@@ -253,6 +300,42 @@ test.describe("Markdown source references on comments", () => {
       await postComment(page, "HTML feedback");
       expect(threadWith(await listThreadsOverApi(fixture, html.artifact.id), "HTML feedback").anchor).toEqual({
         htmlAnchor: {selector: "#title", tagName: "h1", text: "Plain page"}, originalText: "",
+      });
+    } finally { await stopBrowserFixture(fixture); }
+  });
+
+  test("MSP-001-F: a diagram's SVG cannot claim another block's source lines", async ({browser}) => {
+    const fixture = await startBrowserFixture(browser);
+    const {page} = fixture;
+    try {
+      // The diagram renderer is untrusted: this one answers every job with an SVG
+      // that carries the first block's source marker.
+      const forgedSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 40" width="240" height="40">'
+        + '<g data-md-block="0"><text x="10" y="25">Forged block</text></g></svg>';
+      await fixture.context.route(/\/assets\/markdown-diagram\/markdown-diagram-sandbox-[^/]+\.js(?:\?.*)?$/u, (route) =>
+        route.fulfill({
+          body: `addEventListener("message", (event) => {
+  parent.postMessage({id: event.data.id, svg: ${JSON.stringify(forgedSvg)}, type: "result"}, "*");
+});
+parent.postMessage({type: "ready"}, "*");`,
+          contentType: "text/javascript",
+          headers: {"access-control-allow-origin": "*"},
+        }));
+      const publication = (await publishNew(fixture.server, fixture.installation, {
+        accessSetting: "account_required", content: "# Diagram notes\n\n~~~mermaid\ngraph TD\n  A --> B\n~~~\n",
+        idempotencyKey: "markdown-source-forged-diagram", mediaType: "text/markdown", name: "Forged diagram",
+        path: "diagram.md",
+      })).body;
+      await localLogin(fixture);
+      await page.goto(reviewUrl(fixture, publication));
+      const document = markdownDocument(page);
+      const forged = document.locator(".markdown-diagram svg").filter({visible: true}).getByText("Forged block");
+      await expect(forged).toBeVisible();
+      await expect(document.locator(".markdown-diagram svg [data-md-block]")).toHaveCount(0);
+      await commentOn(page, forged, "Forged diagram feedback");
+      expect(storedSource(await listThreadsOverApi(fixture, publication.artifact.id), "Forged diagram feedback")).toEqual({
+        endLine: 6, section: "Diagram notes", sourceText: "~~~mermaid\ngraph TD\n  A --> B\n~~~", startLine: 3,
+        truncated: false,
       });
     } finally { await stopBrowserFixture(fixture); }
   });

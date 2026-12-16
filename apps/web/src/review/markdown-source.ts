@@ -50,32 +50,153 @@ function sectionOf(block: Element, document: Document): string {
   return section;
 }
 
-/** The single element an untrusted anchor selects in the host's own copy, or null. */
-function anchoredElement(anchor: NonNullable<ReviewAnchor["htmlAnchor"]>, document: Document): Element | null {
+/**
+ * Elements the browser separates from their neighbours when it turns a
+ * selection into text (block, list, table, and line-break boxes in the
+ * renderer's output). Their boundaries count as whitespace here too, so a
+ * selection across two paragraphs reads "Alpha Beta" in both.
+ */
+const separatedElements: ReadonlySet<string> = new Set([
+  "blockquote", "br", "div", "figure", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "li", "main", "ol", "p", "pre",
+  "svg", "table", "tbody", "td", "th", "thead", "tr", "ul",
+]);
+
+/** A subtree's collapsed text and where each of its text nodes sits in it. */
+interface RenderedText {
+  readonly ends: readonly number[];
+  readonly nodes: readonly Text[];
+  readonly starts: readonly number[];
+  readonly text: string;
+}
+
+function isTextNode(node: Node): node is Text {
+  return node.nodeType === Node.TEXT_NODE;
+}
+
+function isElementNode(node: Node): node is Element {
+  return node.nodeType === Node.ELEMENT_NODE;
+}
+
+/**
+ * Rendered text of a subtree with whitespace collapsed as a selection's text
+ * is, and the offsets each text node covers in it. A diagram's two theme
+ * variants hold the same labels and only one is visible, so only the first
+ * counts.
+ */
+function renderedText(root: Element): RenderedText {
+  const pieces: string[] = [];
+  const nodes: Text[] = [];
+  const starts: number[] = [];
+  const ends: number[] = [];
+  let length = 0;
+  let pendingSpace = false;
+  const visit = (node: Node): void => {
+    if (isTextNode(node)) {
+      let piece = node.data.replace(/\s+/gu, " ");
+      if (piece.startsWith(" ")) {
+        pendingSpace = true;
+        piece = piece.slice(1);
+      }
+      if (piece === "") return;
+      const trailingSpace = piece.endsWith(" ");
+      if (trailingSpace) piece = piece.slice(0, -1);
+      if (pendingSpace && length > 0) {
+        pieces.push(" ");
+        length += 1;
+      }
+      nodes.push(node);
+      starts.push(length);
+      pieces.push(piece);
+      length += piece.length;
+      ends.push(length);
+      pendingSpace = trailingSpace;
+      return;
+    }
+    if (!isElementNode(node)) return;
+    const element = node;
+    if (element !== root && element.matches(".markdown-diagram__variant ~ .markdown-diagram__variant")) return;
+    const separated = separatedElements.has(element.localName);
+    if (separated) pendingSpace = true;
+    for (let child = element.firstChild; child !== null; child = child.nextSibling) visit(child);
+    if (separated) pendingSpace = true;
+  };
+  visit(root);
+  return {ends, nodes, starts, text: pieces.join("")};
+}
+
+function collapsedSelection(text: string): string {
+  return text.replace(/\s+/gu, " ").trim();
+}
+
+/** The review frame caps selection text at this many characters (Plannotator's MAX_SELECTION_TEXT). */
+const selectionTextLimit = 10_000;
+
+/**
+ * The single element an untrusted anchor selects in the host's own copy, or
+ * null. The frame runs Review's own bridge over a document with no author
+ * script, so its anchor is checked against what it recorded rather than shown
+ * back to the commenter: the element's text snapshot, and the quoted text.
+ */
+function anchoredElement(anchor: ReviewAnchor, document: Document): Element | null {
+  const {htmlAnchor, originalText} = anchor;
+  if (htmlAnchor === null) return null;
   let matches: NodeListOf<Element>;
   try {
-    matches = document.querySelectorAll(anchor.selector);
+    matches = document.querySelectorAll(htmlAnchor.selector);
   } catch {
     return null;
   }
   const element = matches.length === 1 ? matches[0] : undefined;
-  if (element === undefined || element.localName !== anchor.tagName.toLowerCase()) return null;
+  if (element === undefined || element.localName !== htmlAnchor.tagName.toLowerCase()) return null;
   // The frame recorded this element's text; a different text is a different element.
-  if (anchor.text !== undefined && anchor.text !== "" && textSnapshot(element) !== anchor.text) return null;
+  const snapshot = textSnapshot(element);
+  if ((htmlAnchor.text ?? "") !== snapshot) return null;
+  const quote = collapsedSelection(originalText);
+  if (quote !== "" && !renderedText(element).text.includes(quote)) return null;
   return element;
 }
 
-/** The innermost marked block whose text alone contains a text selection, or null when ambiguous. */
+const documentTexts = new WeakMap<Document, RenderedText>();
+
+/** Index of the text node holding a character offset of the rendered text, or -1. */
+function nodeAt(rendered: RenderedText, offset: number): number {
+  let low = 0;
+  let high = rendered.starts.length - 1;
+  while (low <= high) {
+    const middle = (low + high) >>> 1;
+    if ((rendered.starts[middle] ?? 0) > offset) high = middle - 1;
+    else if ((rendered.ends[middle] ?? 0) <= offset) low = middle + 1;
+    else return middle;
+  }
+  return -1;
+}
+
+/**
+ * The innermost marked block containing a text selection, or null. The
+ * selected text must occur exactly once in the whole rendered document;
+ * otherwise Review cannot tell which occurrence was selected.
+ */
 function selectedTextBlock(selectedText: string, document: Document): Element | null {
-  const needle = selectedText.replace(/\s+/gu, " ").trim();
-  if (needle === "") return null;
-  const containing = Array.from(document.querySelectorAll(`[${markdownBlockAttribute}]`)).filter((block) =>
-    (block.textContent ?? "").replace(/\s+/gu, " ").includes(needle)
-  );
-  const innermost = containing.filter((block) =>
-    !containing.some((other) => other !== block && block.contains(other))
-  );
-  return innermost.length === 1 ? innermost[0] ?? null : null;
+  const needle = collapsedSelection(selectedText);
+  // A capped selection (one character shorter when the cap would split a
+  // surrogate pair) is only the start of what was selected.
+  if (needle === "" || selectedText.length >= selectionTextLimit - 1) return null;
+  const root = document.querySelector("main") ?? document.body;
+  let rendered = documentTexts.get(document);
+  if (rendered === undefined) {
+    rendered = renderedText(root);
+    documentTexts.set(document, rendered);
+  }
+  const first = rendered.text.indexOf(needle);
+  if (first === -1 || rendered.text.indexOf(needle, first + 1) !== -1) return null;
+  const start = rendered.nodes[nodeAt(rendered, first)];
+  const end = rendered.nodes[nodeAt(rendered, first + needle.length - 1)];
+  if (start === undefined || end === undefined) return null;
+  let block = start.parentElement?.closest(`[${markdownBlockAttribute}]`) ?? null;
+  while (block !== null && !block.contains(end)) {
+    block = block.parentElement?.closest(`[${markdownBlockAttribute}]`) ?? null;
+  }
+  return block;
 }
 
 /**
@@ -90,7 +211,7 @@ export function resolveMarkdownSource(
 ): MarkdownSourceReference | null {
   const target = anchor.htmlAnchor === null
     ? selectedTextBlock(anchor.originalText, document)
-    : anchoredElement(anchor.htmlAnchor, document);
+    : anchoredElement(anchor, document);
   const block = target?.closest(`[${markdownBlockAttribute}]`);
   const marker = block?.getAttribute(markdownBlockAttribute);
   if (block === null || block === undefined || marker === null || marker === undefined || !/^\d+$/u.test(marker)) {

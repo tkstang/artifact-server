@@ -9,6 +9,7 @@ Every artifact has a default `reviewMode`: `annotate` or `interact`. Existing ar
 Open a Review link to work on the version and file the sender selected. In full screen, open **Comments** to see the discussion. On a phone, **More** also gives you access to files and downloads. Use **Exit full screen** to return to the workspace.
 
 - In **Annotate**, select text or a page element. Check the excerpt, add another target if needed and select **Post comment**. A numbered marker opens its thread. Use **Add a comment** in **Comments** for a note about the version as a whole.
+- On a Markdown Preview, a comment also records the source lines of the block you selected, so agents can open the right lines of that version. A text selection records lines only when its text appears once in the document; select a page element instead when it repeats. See [Markdown source lines on comments](./mcp.md#markdown-source-lines-on-comments).
 - Use **Cancel** on an unfinished reply to keep a local draft. Select **Resume reply** on that thread to continue. **Discard** removes the draft.
 - In **Files**, choose the file you want to preview. You can download that file or download the version as a ZIP when it contains several files.
 - In **History**, select **Versions** to compare two versions or **Activity** to see what happened. Opening an older version leaves the current release alone. **Make current** requires confirmation.

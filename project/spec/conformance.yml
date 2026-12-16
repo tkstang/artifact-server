@@ -5354,15 +5354,15 @@ requirements:
     owner: web-application
     source: {file: artifact-server-product-spec.html, anchor: markdown-source-references}
     acceptance:
-      behavior: {id: MSP-001-B, description: "Comment on a nested list item with a second target, the second of two identical paragraphs, a table, a Mermaid diagram, and a plain text selection, then read each thread over the HTTP comment API and observe exact block lines, section, and source on the primary target only, with markers restoring after reload."}
-      failure: {id: MSP-001-F, description: "A review-frame selection carrying a forged markdownSource stores Review's own reference instead; a selector Review cannot find, or one whose text differs, saves without the field; a legacy anchor without the field still restores its marker; a CRLF source yields original line numbers with LF-normalized text; and a comment on an older version keeps that version's lines after a new version shifts them."}
+      behavior: {id: MSP-001-B, description: "Comment on a nested list item with a second target, the second of two identical paragraphs, a table, a Mermaid diagram, a plain text selection, and a text selection across two list items, then read each thread over the HTTP comment API and observe exact block lines, section, and source on the primary target only (the list for the cross-item selection), with markers restoring after reload."}
+      failure: {id: MSP-001-F, description: "A review-frame selection carrying a forged markdownSource stores Review's own reference instead; a selector Review cannot find, one whose recorded text differs or is missing, or one whose quoted text the element does not contain, saves without the field; a text selection whose text occurs more than once in the document saves without the field; a diagram SVG carrying another block's source marker still yields its own fence's lines; a legacy anchor without the field still restores its marker; a CRLF source yields original line numbers with LF-normalized text; and a comment on an older version keeps that version's lines after a new version shifts them."}
     deployments: *all
     status: behavior_verified
-    proof_gap: Local Chromium production-build evidence proves the HTTP comment API read; the MCP comment read returns the same opaque stored anchor but is not exercised by a browser test. Firefox, WebKit, and team-deployment evidence remain unrecorded.
+    proof_gap: Local Chromium production-build evidence proves the HTTP comment API read; CMT-012-B proves a stored markdownSource anchor round-trips unchanged through the MCP and HTTP comment surfaces, but no browser test reads a Review-created reference over MCP. Source-map edge cases Marked tokenizes unusually (task-item checkboxes, rewritten nested lazy blockquotes, unclosed fences) are proved by client tests of the source map, not in the browser. Firefox, WebKit, and team-deployment evidence remain unrecorded.
     depends_on: [MDV-001, MDV-003, CMT-014]
     evidence:
       - deployment: local
         tests: [MSP-001-B, MSP-001-F]
         result: pass
         run: project/evidence/markdown-source-references-browser.json
-        recorded_at: "2026-12-16T21:47:46.837Z"
+        recorded_at: "2026-12-16T22:44:48.170Z"

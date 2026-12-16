@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lexMarkdown, markdownSourceTextLimit } from "../../apps/web/src/review/markdown-source-map.js";
+import { lexMarkdown } from "../../apps/web/src/review/markdown-source-map.js";
 
 /** Every marked block in marker order: [startLine, endLine, sourceText]. */
 function blocks(source: string): (readonly [number, number, string])[] {
@@ -66,7 +66,27 @@ describe("MSP-001 Markdown source line references", () => {
     const lines = sourceMap.lines(1);
     expect(lines?.startLine).toBe(3);
     expect(lines?.truncated).toBe(true);
-    expect(lines?.sourceText).toBe(paragraph.slice(0, markdownSourceTextLimit));
+    expect(lines?.sourceText).toBe(paragraph.slice(0, 2_000));
     expect(sourceMap.lines(0)?.truncated).toBe(false);
+  });
+
+  it("never lets a task item's checkbox pull its paragraphs onto a later literal [x] line", () => {
+    expect(blocks("- [x] first\n\n  [x] first\n")).toEqual([
+      [1, 3, "- [x] first\n\n  [x] first"],
+      [1, 3, "- [x] first\n\n  [x] first"],
+      [1, 1, "- [x] first"],
+      [3, 3, "  [x] first"],
+    ]);
+  });
+
+  it("leaves blockquotes whose raw text Marked rewrote unmapped instead of giving them another block's lines", () => {
+    const rewritten = "> > Deep\n> > More\nlazy\n\n> > > Deep\n> More\nlazy\n";
+    expect(blocks(rewritten)).toEqual([]);
+    // A later top-level block is still placed, against the source text itself.
+    expect(blocks(`${rewritten}\nAfter\n`)).toEqual([[9, 9, "After"]]);
+  });
+
+  it("covers the blank lines in an unclosed fence's body", () => {
+    expect(blocks("```\nx\n\n")).toEqual([[1, 3, "```\nx\n"]]);
   });
 });

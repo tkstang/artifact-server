@@ -1900,18 +1900,28 @@
                   anchor gains <code>markdownSource</code>: the 1-based inclusive
                   <code>startLine</code> and <code>endLine</code> of the smallest rendered block
                   containing the comment's primary target (a paragraph, heading, list item, table,
-                  blockquote child, or code or Mermaid fence), the plain text of the nearest heading
-                  at or before it as <code>section</code>, and the block's source with line endings
-                  normalized to <code>\n</code> as <code>sourceText</code>, capped at 2,000
-                  characters with <code>truncated</code> set when capped.
+                  blockquote child, or code or Mermaid fence), the nearest heading at or before it
+                  as <code>section</code> (its text with whitespace collapsed to single spaces,
+                  capped at 200 characters, or <code>""</code> when no heading precedes the block),
+                  and the block's source with line endings normalized to <code>\n</code> as
+                  <code>sourceText</code>, capped at 2,000 characters with <code>truncated</code>
+                  set when capped.
                 </p>
                 <p>
                   The application document computes the reference from its own render of the exact
-                  version; the review frame cannot supply or alter it. When the target cannot be
-                  identified exactly (an element Review cannot find in its render, a text selection
-                  that spans or repeats across blocks, or a reference that would exceed the comment
-                  anchor size limit), the comment saves without the field. Lines always describe
-                  the version the comment was made on.
+                  version; the review frame cannot supply or alter it. An element target resolves
+                  only when its selector names exactly one element of that render whose tag and
+                  recorded text match, and whose text contains the comment's quoted text. A text
+                  selection resolves only when its whitespace-collapsed text occurs exactly once in
+                  the whole rendered document, read with a break at every block boundary as the
+                  browser reads a selection; the reference then covers the innermost block
+                  containing that occurrence, which for a selection across several list items is
+                  their list. When the target cannot be identified exactly (an element Review cannot
+                  match in its render, selected text that occurs more than once or not at all, a
+                  selection the review frame cut at its 10,000-character limit, a block Review cannot
+                  place in the source exactly, or a reference that would exceed the comment anchor
+                  size limit), the comment saves without the field. Lines always describe the
+                  version the comment was made on.
                 </p>
                 <p class="feature-note">
                   Only the primary target carries a reference; additional targets of a multi-target

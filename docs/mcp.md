@@ -82,6 +82,17 @@ opens the current exact version in full-screen Review. `artifact_open.reviewUrl`
 opens the selected exact version in Review, while `artifact_open.browserUrl`
 opens its raw immutable content. Agents should hand people the Review URL.
 
+### Markdown source lines on comments
+
+This fork adds one field to comment anchors (MSP-001). A comment made on a Markdown Preview can carry `anchor.markdownSource`, which `comment_list` and `comment_get` return with the rest of the stored anchor:
+
+- `startLine` and `endLine`: the 1-based, inclusive lines of the smallest rendered block that contains the comment's first target, such as a paragraph, heading, list item, table, or a whole code or Mermaid fence.
+- `section`: the nearest heading at or before that block, with whitespace collapsed and capped at 200 characters, or `""` when no heading precedes it.
+- `sourceText`: the block's source with `\n` line endings, capped at 2,000 characters.
+- `truncated`: `true` when `sourceText` was capped.
+
+The lines describe the thread's own `versionId` and `path`, not the current version. Review computes the field from its own render, so the previewed document cannot forge it. The field is absent on comments on HTML or other files, on comments made in Source view or before this addition, on the extra targets of a multi-target comment, and whenever Review cannot identify the block exactly: for example, a text selection whose text occurs more than once in the document. Agents should then fall back to `anchor.originalText` or the selected element.
+
 ## Tool groups
 
 | Group | Tools |

@@ -41,13 +41,34 @@ function countNewlines(text: string, start: number, end: number): number {
   return count;
 }
 
-const taskMarker = /^\[[ xX]\] +/u;
-
-/** Where `raw` starts in `text` at or after `cursor`, or -1. */
-function locate(text: string, raw: string, cursor: number): number {
+/**
+ * Where `raw` starts in `text` with nothing but whitespace between `cursor`
+ * and it, or -1. Blocks never skip ahead over text: a token whose `raw` Marked
+ * rewrote (some nested lazy blockquotes) must not match a later block that
+ * happens to contain the same text.
+ */
+function placeAt(text: string, raw: string, cursor: number): number {
   if (raw === "") return -1;
-  return text.startsWith(raw, cursor) ? cursor : text.indexOf(raw, cursor);
+  for (let at = cursor; at <= text.length; at += 1) {
+    if (text.startsWith(raw, at)) return at;
+    if (!/\s/u.test(text.charAt(at))) return -1;
+  }
+  return -1;
 }
+
+/**
+ * The checkbox Marked prefixes onto a loose task item's first paragraph. The
+ * item's own text has the marker removed, so the paragraph starts at the
+ * item's current position without it.
+ */
+function leadingCheckbox(token: Token): string | null {
+  if (token.type !== "paragraph" && token.type !== "text") return null;
+  const first = "tokens" in token && Array.isArray(token.tokens) ? token.tokens[0] : undefined;
+  return first?.type === "checkbox" && token.raw.startsWith(first.raw) ? first.raw : null;
+}
+
+/** A fenced code block, whose body may end in blank lines. */
+const fenceStart = /^ {0,3}(?:`{3,}|~{3,})/u;
 
 function isListToken(token: Token): token is Tokens.List {
   return token.type === "list";
@@ -63,8 +84,9 @@ function isBlockquoteToken(token: Token): token is Tokens.Blockquote {
 
 /**
  * Line bounds of every rendered block of one Markdown source, computed from
- * Marked's block tokens. Each token's `raw` is located inside the text it was
- * lexed from with a running offset, so identical blocks keep their own lines.
+ * Marked's block tokens. Each token's `raw` must start at a running offset
+ * inside the text it was lexed from (after whitespace only), so identical
+ * blocks keep their own lines and a token Marked rewrote is left unmapped.
  * Lists, list items, and blockquotes lex their children from dedented text
  * that keeps the container's line structure, so a child's line within that
  * text is its line offset within the container.
@@ -78,7 +100,7 @@ export class MarkdownSourceMap {
   /** `tokens` must come from lexing `source`; Marked normalizes CR and CRLF to LF first. */
   constructor(source: string, tokens: readonly Token[]) {
     this.#source = source.replace(/\r\n|\r/gu, "\n");
-    this.#walk(tokens, this.#source, 1);
+    this.#walk(tokens, this.#source, 1, true);
   }
 
   /** The block index a rendered token's element is marked with. */
@@ -116,23 +138,43 @@ export class MarkdownSourceMap {
     return starts;
   }
 
-  #walk(tokens: readonly Token[], text: string, firstLine: number): void {
+  /**
+   * Place each token at the cursor. A token that cannot be placed exactly is
+   * omitted with its descendants: a wrong line is worse than none. At the top
+   * level Marked consumes the source by each token's `raw` length, so later
+   * siblings can still be placed (and are verified against the text); inside
+   * a container nothing after an unplaced token is mapped.
+   */
+  #walk(tokens: readonly Token[], text: string, firstLine: number, topLevel = false): void {
     let cursor = 0;
     let line = firstLine;
+    let lost = false;
     for (const token of tokens) {
-      let {raw} = token;
-      let at = locate(text, raw, cursor);
-      // A loose task item's first paragraph keeps the `[x] ` marker that the
-      // item's text drops; a tight item's checkbox token has no lines at all.
-      if (at === -1 && taskMarker.test(raw)) {
-        raw = raw.replace(taskMarker, "");
-        at = locate(text, raw, cursor);
+      // A task item's checkbox is synthesized by Marked and has no lines of its own.
+      if (token.type === "checkbox") continue;
+      const checkbox = leadingCheckbox(token);
+      const raw = checkbox === null ? token.raw : token.raw.slice(checkbox.length);
+      const at = lost ? -1 : placeAt(text, raw, cursor);
+      if (at === -1) {
+        if (topLevel) {
+          const next = Math.min(cursor + token.raw.length, text.length);
+          line += countNewlines(text, cursor, next);
+          cursor = next;
+        } else {
+          lost = true;
+        }
+        continue;
       }
-      if (at === -1) continue;
       line += countNewlines(text, cursor, at);
       const startLine = line;
+      // An unclosed fence's body runs to the end of its text, blank lines
+      // included; other blocks end at their last non-empty line.
       let contentEnd = raw.length;
-      while (contentEnd > 0 && raw.charAt(contentEnd - 1) === "\n") contentEnd -= 1;
+      if (token.type === "code" && fenceStart.test(raw)) {
+        if (raw.endsWith("\n")) contentEnd -= 1;
+      } else {
+        while (contentEnd > 0 && raw.charAt(contentEnd - 1) === "\n") contentEnd -= 1;
+      }
       const endLine = startLine + countNewlines(raw, 0, contentEnd);
       line += countNewlines(raw, 0, raw.length);
       cursor = at + raw.length;

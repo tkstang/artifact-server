@@ -57,7 +57,8 @@ function sanitizeDiagram(rendered: string): string | null {
   // Parse only after sanitation; never mount diagram-provided markup in the application.
   const fragment = DOMPurify.sanitize(rendered, {
     ADD_TAGS: ["style"],
-    FORBID_ATTR: ["href", "xlink:href"],
+    // Source markers are Review's own: a diagram must not claim another block's lines.
+    FORBID_ATTR: ["href", "xlink:href", markdownBlockAttribute],
     FORBID_TAGS: ["foreignObject", "foreignobject", "script", "a", "image", "use", "animate", "animateMotion", "animateTransform", "set"],
     RETURN_DOM_FRAGMENT: true,
     USE_PROFILES: {svg: true, svgFilters: true},

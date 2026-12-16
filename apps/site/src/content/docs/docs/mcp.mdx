@@ -168,7 +168,7 @@ A comment made on a Markdown Preview can tell the agent which lines it points at
 }
 ```
 
-The lines are 1-based and inclusive and cover the smallest rendered block that contains the comment's first target, such as a paragraph, list item, table, or a whole code or Mermaid fence. They describe the thread's own version and file. `sourceText` uses `\n` line endings and is capped at 2,000 characters. Review computes the field from its own render, so the previewed document cannot forge it. When Review cannot identify the block exactly, the field is absent and the comment still saves. This is a fork addition (MSP-001).
+The lines are 1-based and inclusive and cover the smallest rendered block that contains the comment's first target, such as a paragraph, list item, table, or a whole code or Mermaid fence. They describe the thread's own version and file. `section` is the nearest heading at or before the block, with whitespace collapsed and capped at 200 characters, or `""` when no heading precedes it. `sourceText` uses `\n` line endings and is capped at 2,000 characters. Review computes the field from its own render, so the previewed document cannot forge it. A text selection gets the field only when its text occurs exactly once in the rendered document. When Review cannot identify the block exactly, the field is absent and the comment still saves. This is a fork addition (MSP-001).
 
 ## Browser agents through WebMCP
 
