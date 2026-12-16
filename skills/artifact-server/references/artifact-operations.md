@@ -41,6 +41,7 @@ The CLI owns local file inspection, symlink policy, media types, SHA-256 hashing
 - `artifact_open`: obtain `reviewUrl` for exact full-screen Review and `browserUrl` for raw immutable content for the current or an exact saved version. Prefer `reviewUrl` for human handoff. Never describe `browserUrl` as Review.
 - `artifact_version_list`: list immutable versions newest first.
 - `artifact_diff`: compare two exact version IDs.
+- `comment_list` and `comment_get`: read review comments. A thread's `anchor` is opaque Review JSON. A comment made on a Markdown Preview may carry `anchor.markdownSource` with 1-based inclusive `startLine` and `endLine`, the nearest heading as `section`, and the block's `sourceText` (LF line endings, at most 2,000 characters, `truncated` when cut). The lines refer to the thread's own `versionId` and `path`, not the current version. When the field is absent, locate the text from `anchor.originalText` or the selected element instead.
 
 Prefer `artifact_get` over several discovery calls when the artifact ID is already known.
 

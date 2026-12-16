@@ -15,7 +15,9 @@ import {
   useCommentListOwnership,
   useCommentPoll,
 } from "@/components/comments/comment-poll";
-import {reviewAnchorSchema, type ReviewAnchor, type ReviewAnnotation} from "@/review-frame/protocol";
+import {reviewAnchorSchema, type ReviewAnnotation} from "@/review-frame/protocol";
+
+import type {ReviewCommentAnchor} from "./markdown-source.ts";
 
 const threadPageSize = 100;
 const conversationLoadConcurrency = 6;
@@ -122,7 +124,7 @@ export interface ReviewCommentSession {
   readonly selectThread: (threadId: string | null) => void;
   readonly submit: (
     body: string,
-    anchor: ReviewAnchor | null,
+    anchor: ReviewCommentAnchor | null,
     path: string | null,
     idempotencyKey?: string,
   ) => Promise<boolean>;
@@ -292,7 +294,7 @@ export function useReviewComments({
 
   const submit = useCallback(async (
     body: string,
-    anchor: ReviewAnchor | null,
+    anchor: ReviewCommentAnchor | null,
     path: string | null,
     idempotencyKey: string = crypto.randomUUID(),
   ): Promise<boolean> => {

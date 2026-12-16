@@ -6,6 +6,8 @@ import {diagramBudgetErrorName, diagramTextLimit} from "./diagram-sandbox-protoc
 import {markdownDocumentScript, markdownDocumentStyle} from "./markdown-document-style.ts";
 import {markdownHeadingId} from "./markdown-headings.ts";
 import {highlightCode, supportedLanguage} from "./markdown-highlighter.ts";
+import {markdownBlockAttribute} from "./markdown-source.ts";
+import {lexMarkdown, type MarkdownSourceMap} from "./markdown-source-map.ts";
 import {
   resolveMarkdownLink,
   resolveMarkdownReference,
@@ -30,9 +32,23 @@ function escapeHtml(value: string): string {
     .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 }
 
-function codeFallback(text: string, message?: string): string {
-  const notice = message === undefined ? "" : `<p class="render-notice">${escapeHtml(message)}</p>`;
-  return `${notice}<pre><code>${escapeHtml(text)}</code></pre>`;
+/** A rendered Markdown document and the source lines of its marked blocks. */
+export interface RenderedMarkdown {
+  readonly html: string;
+  readonly sourceMap: MarkdownSourceMap;
+}
+
+/** ` data-md-block="N"` for a block's elements; empty when the block has no lines. */
+type BlockMarker = string;
+
+/** Put a block marker on the first element of one renderer result. */
+function markFirstElement(html: string, marker: BlockMarker): string {
+  return marker === "" ? html : html.replace(/^(\s*<[a-z][a-z0-9]*)/iu, `$1${marker}`);
+}
+
+function codeFallback(text: string, message?: string, marker: BlockMarker = ""): string {
+  const notice = message === undefined ? "" : `<p class="render-notice"${marker}>${escapeHtml(message)}</p>`;
+  return `${notice}<pre${marker}><code>${escapeHtml(text)}</code></pre>`;
 }
 
 /** Sanitize one Mermaid result into a single inert SVG element, or null. */
@@ -58,7 +74,7 @@ function sanitizeDiagram(rendered: string): string | null {
 }
 
 interface DiagramRenderer {
-  readonly render: (text: string, id: string) => Promise<string>;
+  readonly render: (text: string, id: string, marker: BlockMarker) => Promise<string>;
   readonly close: () => void;
 }
 
@@ -71,12 +87,12 @@ function diagramRenderer(signal: AbortSignal): DiagramRenderer {
   let sandbox: DiagramSandbox | undefined;
   return {
     close: () => sandbox?.close(),
-    render: async (text, id) => {
+    render: async (text, id, marker) => {
       signal.throwIfAborted();
-      if (text.length > diagramTextLimit) return codeFallback(text, "Diagram exceeds the preview size limit.");
+      if (text.length > diagramTextLimit) return codeFallback(text, "Diagram exceeds the preview size limit.", marker);
       // User configuration, event links, and custom CSS cannot cross the renderer's security boundary.
       if (/%%\s*\{|^\s*---|(?:^|[;\n])\s*(?:click|classDef|style|linkStyle)\s/imu.test(text)) {
-        return codeFallback(text, "Diagram configuration and interactive styling are disabled in preview.");
+        return codeFallback(text, "Diagram configuration and interactive styling are disabled in preview.", marker);
       }
       try {
         sandbox ??= openDiagramSandbox(signal);
@@ -85,16 +101,16 @@ function diagramRenderer(signal: AbortSignal): DiagramRenderer {
           sanitizeDiagram(await renderer.render(text, theme, `${id}-${theme}`))));
         signal.throwIfAborted();
         if (light === null || dark === null || light === undefined || dark === undefined) {
-          return codeFallback(text, "This diagram did not produce a valid SVG preview.");
+          return codeFallback(text, "This diagram did not produce a valid SVG preview.", marker);
         }
-        return `<figure class="markdown-diagram">`
+        return `<figure class="markdown-diagram"${marker}>`
           + `<div class="markdown-diagram__variant" data-theme="light">${light}</div>`
           + `<div class="markdown-diagram__variant" data-theme="dark">${dark}</div></figure>`;
       } catch (cause) {
         signal.throwIfAborted();
         return codeFallback(text, cause instanceof Error && cause.name === diagramBudgetErrorName
           ? "This document's diagrams exceeded the preview time limit. Its source is shown below."
-          : "This diagram could not be rendered. Its source is shown below.");
+          : "This diagram could not be rendered. Its source is shown below.", marker);
       }
     },
   };
@@ -134,8 +150,13 @@ function documentIdentity(entryPath: string, source: string): string {
   return (hash >>> 0).toString(16);
 }
 
-/** Render untrusted Markdown into a safe document for the existing isolated review frame. */
-export async function renderMarkdownDocument(source: string, options: MarkdownRenderOptions): Promise<string> {
+/**
+ * Render untrusted Markdown into a safe document for the existing isolated
+ * review frame. Every rendered block element carries `data-md-block`, the
+ * index of its line range in the returned source map, so Review can tell
+ * which source lines a comment's target came from.
+ */
+export async function renderMarkdownDocument(source: string, options: MarkdownRenderOptions): Promise<RenderedMarkdown> {
   const {signal} = options;
   signal.throwIfAborted();
   if (new TextEncoder().encode(source).byteLength > markdownSourceByteLimit) {
@@ -148,15 +169,40 @@ export async function renderMarkdownDocument(source: string, options: MarkdownRe
   let diagramCount = 0;
   let highlightedCharacters = 0;
   let highlightedBlocks = 0;
+  // Assigned once the source is lexed, before any block renders.
+  let sourceMap: MarkdownSourceMap | null = null;
+  const marker = (token: Token): BlockMarker => {
+    const index = sourceMap?.blockIndex(token);
+    return index === undefined ? "" : ` ${markdownBlockAttribute}="${index}"`;
+  };
 
   const renderer = new Renderer();
-  renderer.heading = function ({depth, text, tokens}) {
+  renderer.heading = function (token) {
+    const {depth, text, tokens} = token;
     const id = markdownHeadingId(text, headingIds);
-    return `<h${depth} id="${escapeHtml(id)}">${this.parser.parseInline(tokens)}</h${depth}>`;
+    return `<h${depth} id="${escapeHtml(id)}"${marker(token)}>${this.parser.parseInline(tokens)}</h${depth}>`;
+  };
+  renderer.paragraph = function (token) {
+    return markFirstElement(Renderer.prototype.paragraph.call(this, token), marker(token));
+  };
+  renderer.list = function (token) {
+    return markFirstElement(Renderer.prototype.list.call(this, token), marker(token));
+  };
+  renderer.listitem = function (token) {
+    return markFirstElement(Renderer.prototype.listitem.call(this, token), marker(token));
+  };
+  renderer.table = function (token) {
+    return markFirstElement(Renderer.prototype.table.call(this, token), marker(token));
+  };
+  renderer.blockquote = function (token) {
+    return markFirstElement(Renderer.prototype.blockquote.call(this, token), marker(token));
+  };
+  renderer.hr = function (token) {
+    return markFirstElement(Renderer.prototype.hr.call(this, token), marker(token));
   };
   // Authored HTML is shown as text: the preview never parses author markup.
   renderer.html = ({text}) => escapeHtml(text);
-  renderer.code = (token) => renderedCode.get(token) ?? codeFallback(token.text);
+  renderer.code = (token) => renderedCode.get(token) ?? codeFallback(token.text, undefined, marker(token));
   renderer.link = function ({href, title, tokens}) {
     const label = this.parser.parseInline(tokens);
     const link = resolveMarkdownLink(href, options);
@@ -182,8 +228,8 @@ export async function renderMarkdownDocument(source: string, options: MarkdownRe
     if (info.split(/\s/u, 1)[0]?.toLowerCase() === "mermaid") {
       diagramCount += 1;
       renderedCode.set(token, diagramCount > diagramCountLimit
-        ? codeFallback(token.text, `Additional diagrams are shown as source (preview limit: ${diagramCountLimit}).`)
-        : await diagrams.render(token.text, `markdown-diagram-${documentId}-${diagramCount}`));
+        ? codeFallback(token.text, `Additional diagrams are shown as source (preview limit: ${diagramCountLimit}).`, marker(token))
+        : await diagrams.render(token.text, `markdown-diagram-${documentId}-${diagramCount}`, marker(token)));
       return;
     }
     const language = supportedLanguage(info);
@@ -194,7 +240,7 @@ export async function renderMarkdownDocument(source: string, options: MarkdownRe
     highlightedBlocks += 1;
     highlightedCharacters += token.text.length;
     try {
-      renderedCode.set(token, await highlightCode(token.text, language));
+      renderedCode.set(token, markFirstElement(await highlightCode(token.text, language), marker(token)));
     } catch {
       // An unavailable grammar leaves the block as literal code.
     }
@@ -204,7 +250,9 @@ export async function renderMarkdownDocument(source: string, options: MarkdownRe
   // Marked's async mode and its token walker both slow down sharply on large
   // documents (seconds for 1 MiB), so code fences are collected directly.
   const markdown = new Marked({gfm: true, renderer});
-  const tokens = markdown.lexer(source);
+  const lexed = lexMarkdown(source);
+  const {tokens} = lexed;
+  sourceMap = lexed.sourceMap;
   try {
     await Promise.all(codeTokens(tokens).map(renderCode));
   } finally {
@@ -221,7 +269,7 @@ export async function renderMarkdownDocument(source: string, options: MarkdownRe
   signal.throwIfAborted();
   // The document follows Review's theme through the viewer's host-theme
   // tokens, so a theme switch restyles it in place instead of re-rendering.
-  return `<!doctype html>
+  const html = `<!doctype html>
 <html class="${options.isLight ? "light" : ""}">
 <head>
 <meta charset="utf-8">
@@ -234,4 +282,5 @@ export async function renderMarkdownDocument(source: string, options: MarkdownRe
 </head>
 <body><main class="markdown-body">${body}</main></body>
 </html>`;
+  return {html, sourceMap: lexed.sourceMap};
 }

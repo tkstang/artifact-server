@@ -39,6 +39,8 @@ const htmlAnnotationTargetSchema = z.object({
  * recognise (a whole-file `{kind: "page"}` anchor, an anchor written by a
  * future client) becomes `null` and the thread simply gets no page marker,
  * which is the same fail-closed outcome the bridge's own anchor builder uses.
+ * Unknown fields are dropped, so a frame cannot supply Review's own
+ * `markdownSource` reference (computed host-side in review/markdown-source.ts).
  */
 export const reviewAnchorSchema = z.object({
   htmlAdditionalTargets: z.array(htmlAnnotationTargetSchema).max(16).optional(),

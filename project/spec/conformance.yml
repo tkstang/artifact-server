@@ -5346,3 +5346,23 @@ requirements:
         result: pass
         run: project/evidence/markdown-preview-browser.json
         recorded_at: "2026-12-14T01:33:25.000Z"
+
+  # Fork-local requirement (tkstang/artifact-server); not part of upstream.
+  - id: MSP-001
+    kind: behavior
+    behavior: A comment created on a Markdown Preview stores a markdownSource reference computed by the application document from its own render of the exact version, giving the 1-based inclusive lines, nearest heading, and capped LF-normalized source of the smallest rendered block containing the primary target; the review frame can neither supply nor alter it, and an unresolvable target saves the comment without it.
+    owner: web-application
+    source: {file: artifact-server-product-spec.html, anchor: markdown-source-references}
+    acceptance:
+      behavior: {id: MSP-001-B, description: "Comment on a nested list item with a second target, the second of two identical paragraphs, a table, a Mermaid diagram, and a plain text selection, then read each thread over the HTTP comment API and observe exact block lines, section, and source on the primary target only, with markers restoring after reload."}
+      failure: {id: MSP-001-F, description: "A review-frame selection carrying a forged markdownSource stores Review's own reference instead; a selector Review cannot find, or one whose text differs, saves without the field; a legacy anchor without the field still restores its marker; a CRLF source yields original line numbers with LF-normalized text; and a comment on an older version keeps that version's lines after a new version shifts them."}
+    deployments: *all
+    status: behavior_verified
+    proof_gap: Local Chromium production-build evidence proves the HTTP comment API read; the MCP comment read returns the same opaque stored anchor but is not exercised by a browser test. Firefox, WebKit, and team-deployment evidence remain unrecorded.
+    depends_on: [MDV-001, MDV-003, CMT-014]
+    evidence:
+      - deployment: local
+        tests: [MSP-001-B, MSP-001-F]
+        result: pass
+        run: project/evidence/markdown-source-references-browser.json
+        recorded_at: "2026-12-16T21:47:46.837Z"

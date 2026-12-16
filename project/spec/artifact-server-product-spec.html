@@ -1889,6 +1889,37 @@
                 </p>
               </div>
             </article>
+            <article class="feature-row" id="markdown-source-references">
+              <h3>Point Markdown comments at source lines (fork addition)</h3>
+              <div class="feature-copy">
+                <p>
+                  <em>This section is specific to the tkstang/artifact-server fork (MSP-001) and is
+                  not part of the upstream product.</em> A comment made on a Markdown Preview also
+                  records where its target sits in that version's source text, so an agent reading
+                  comments through the HTTP or MCP comment APIs can open the right lines. The stored
+                  anchor gains <code>markdownSource</code>: the 1-based inclusive
+                  <code>startLine</code> and <code>endLine</code> of the smallest rendered block
+                  containing the comment's primary target (a paragraph, heading, list item, table,
+                  blockquote child, or code or Mermaid fence), the plain text of the nearest heading
+                  at or before it as <code>section</code>, and the block's source with line endings
+                  normalized to <code>\n</code> as <code>sourceText</code>, capped at 2,000
+                  characters with <code>truncated</code> set when capped.
+                </p>
+                <p>
+                  The application document computes the reference from its own render of the exact
+                  version; the review frame cannot supply or alter it. When the target cannot be
+                  identified exactly (an element Review cannot find in its render, a text selection
+                  that spans or repeats across blocks, or a reference that would exceed the comment
+                  anchor size limit), the comment saves without the field. Lines always describe
+                  the version the comment was made on.
+                </p>
+                <p class="feature-note">
+                  Only the primary target carries a reference; additional targets of a multi-target
+                  comment do not. Comments made before this addition, and comments on HTML or other
+                  files, have no <code>markdownSource</code>.
+                </p>
+              </div>
+            </article>
             <article class="feature-row">
               <h3>Serve complete client-side output directories</h3>
               <div class="feature-copy">
