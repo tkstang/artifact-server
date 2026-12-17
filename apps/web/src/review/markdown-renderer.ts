@@ -134,6 +134,16 @@ function documentIdentity(entryPath: string, source: string): string {
   return (hash >>> 0).toString(16);
 }
 
+/**
+ * The Contents outline's placeholder, for documents with two or more
+ * headings. The document script builds the outline from the sanitized headings
+ * in a shadow root on this element, so the light DOM holds nothing a comment
+ * anchor or text search could match.
+ */
+function markdownContentsHost(headingCount: number): string {
+  return headingCount < 2 ? "" : "<div data-markdown-contents-host=\"\"></div>";
+}
+
 /** Render untrusted Markdown into a safe document for the existing isolated review frame. */
 export async function renderMarkdownDocument(source: string, options: MarkdownRenderOptions): Promise<string> {
   const {signal} = options;
@@ -149,9 +159,12 @@ export async function renderMarkdownDocument(source: string, options: MarkdownRe
   let highlightedCharacters = 0;
   let highlightedBlocks = 0;
 
+  let headingCount = 0;
+
   const renderer = new Renderer();
   renderer.heading = function ({depth, text, tokens}) {
     const id = markdownHeadingId(text, headingIds);
+    headingCount += 1;
     return `<h${depth} id="${escapeHtml(id)}">${this.parser.parseInline(tokens)}</h${depth}>`;
   };
   // Authored HTML is shown as text: the preview never parses author markup.
@@ -172,8 +185,10 @@ export async function renderMarkdownDocument(source: string, options: MarkdownRe
   renderer.image = ({href, title, text}) => {
     const safeHref = resolveMarkdownReference(href, options, true);
     if (safeHref === null) return `<span class="render-notice">${escapeHtml(text || "Image unavailable")}</span>`;
-    const titleAttribute = title === null || title === undefined ? "" : ` title="${escapeHtml(title)}"`;
-    return `<img src="${escapeHtml(safeHref)}" alt="${escapeHtml(text)}"${titleAttribute} loading="lazy">`;
+    const image = `<img src="${escapeHtml(safeHref)}" alt="${escapeHtml(text)}" loading="lazy">`;
+    // A Markdown image title is shown as a visible caption instead of a tooltip.
+    if (title === null || title === undefined || title.trim() === "") return image;
+    return `<span class="markdown-figure">${image}<span class="markdown-figure__caption">${escapeHtml(title)}</span></span>`;
   };
 
   const renderCode = async (token: Tokens.Code): Promise<void> => {
@@ -211,7 +226,9 @@ export async function renderMarkdownDocument(source: string, options: MarkdownRe
     diagrams.close();
   }
   signal.throwIfAborted();
-  const rendered = markdown.parser(tokens);
+  const parsed = markdown.parser(tokens);
+  // Headings are counted while parsing, so the placeholder is added afterwards.
+  const rendered = markdownContentsHost(headingCount) + parsed;
   signal.throwIfAborted();
   const body = DOMPurify.sanitize(rendered, {
     ADD_TAGS: ["style"],

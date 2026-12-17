@@ -11,6 +11,7 @@ Open a Review link to work on the version and file the sender selected. In full 
 - In **Annotate**, select text or a page element. Check the excerpt, add another target if needed and select **Post comment**. A numbered marker opens its thread. Use **Add a comment** in **Comments** for a note about the version as a whole.
 - A comment or reply written by an agent shows an **Agent** tag beside the author's name. The tag follows the account that wrote it, a service principal, so it stays after the agent disconnects. A key that acts for a member is not tagged.
 - Use **Cancel** on an unfinished reply to keep a local draft. Select **Resume reply** on that thread to continue. **Discard** removes the draft.
+- A Markdown file with two or more headings opens with a collapsed **Contents** list. Expand it and choose a heading to jump there, by pointer or keyboard, in either mode. Choosing a contents entry never starts a comment. An image with a Markdown title shows the title as a caption.
 - In **Files**, choose the file you want to preview. You can download that file or download the version as a ZIP when it contains several files.
 - In **History**, select **Versions** to compare two versions or **Activity** to see what happened. Opening an older version leaves the current release alone. **Make current** requires confirmation.
 - Drag a panel divider to change its width. Shift-click it to restore the default. With the divider focused, use the left and right arrows to resize it or **Shift+Enter** to reset it. A plain click or **Enter** closes the panel.
@@ -75,4 +76,4 @@ Add `mode=interact` or `mode=annotate` to a Review URL. For example, add `&mode=
 
 The initial mode is chosen in this order: a valid link override, the artifact's stored default, then `annotate`. An invalid mode value is ignored. Review navigation preserves a valid override, and browser back and forward restore it. Changing the mode with the toggle or Escape does not change the stored default. Refreshing Review data or changing the selected version does not reset a manual choice.
 
-Mode selection changes HTML Review interaction only. It does not change artifact access, sandboxing, raw-content links, or the presentation of image and video previews.
+Mode selection changes how you interact with HTML pages and Markdown Preview in Review, and nothing else. It does not change artifact access, sandboxing, raw-content links, or the presentation of image and video previews.
