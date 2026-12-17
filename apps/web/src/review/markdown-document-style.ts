@@ -101,6 +101,8 @@ th { font-weight: 650; background: var(--md-subtle); }
 .markdown-diagram svg { max-width: 100%; height: auto; }
 :root.light .markdown-diagram__variant[data-theme="dark"],
 :root:not(.light) .markdown-diagram__variant[data-theme="light"] { display: none; }
+.markdown-figure { display: inline-flex; flex-direction: column; max-width: 100%; vertical-align: top; }
+.markdown-figure__caption { margin-top: 0.35em; color: var(--md-muted); font-size: 0.875em; }
 .render-notice {
   margin: 0 0 0.5em;
   color: var(--md-muted);
@@ -115,13 +117,109 @@ th { font-weight: 650; background: var(--md-subtle); }
 }
 
 /**
+ * Styles for the Contents outline, which lives in a shadow root and so does
+ * not see the document stylesheet. Inherited custom properties still carry the
+ * host theme tokens across the shadow boundary.
+ */
+function markdownContentsStyle(): string {
+  return `
+:host { display: block; margin: 0 0 1.5em; }
+nav {
+  padding: 8px 14px;
+  border: 1px solid var(--md-border);
+  border-radius: 6px;
+  font-size: 0.875em;
+  user-select: none;
+}
+summary { cursor: pointer; font-weight: 650; }
+ol { margin: 0.5em 0 0.25em; padding: 0; list-style: none; }
+li + li { margin-top: 0.2em; }
+a { color: var(--md-link); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; overflow-wrap: anywhere; }
+a:hover { text-decoration-thickness: 2px; }
+.depth-2 { padding-left: 1em; }
+.depth-3 { padding-left: 2em; }
+.depth-4, .depth-5, .depth-6 { padding-left: 3em; }
+`;
+}
+
+/**
  * The document's only script. The sandbox cannot open tabs or navigate away
  * usefully, so a plain click on an external or bundled-file link is handed to
  * the review frame, which validates it and asks Review to act. Clicks that the
  * annotation layer already claimed (Annotate mode) are left alone.
+ *
+ * It also builds the Contents outline. The renderer emits only an empty
+ * placeholder, so the sanitized light DOM matches the host's copy of the
+ * rendered HTML. The outline is built from the sanitized headings inside an
+ * open shadow root on that placeholder: the review layer's document-wide
+ * selector and text searches do not enter shadow roots, so the outline can
+ * never collide with an authored link or heading. A window capture listener
+ * keeps every click inside it away from the annotation layer.
  */
 export function markdownDocumentScript(): string {
   return `(() => {
+  const contentsStyle = ${JSON.stringify(markdownContentsStyle())};
+  const buildContents = () => {
+    const host = document.querySelector("[data-markdown-contents-host]");
+    if (host === null || host.shadowRoot !== null) return;
+    const headings = [...document.querySelectorAll(".markdown-body :is(h1, h2, h3, h4, h5, h6)[id]")];
+    if (headings.length < 2) return;
+    const root = host.attachShadow({mode: "open"});
+    const style = document.createElement("style");
+    style.textContent = contentsStyle;
+    const nav = document.createElement("nav");
+    nav.setAttribute("aria-label", "Contents");
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = "Contents";
+    const list = document.createElement("ol");
+    for (const heading of headings) {
+      const item = document.createElement("li");
+      item.className = "depth-" + heading.tagName.slice(1);
+      const link = document.createElement("a");
+      link.setAttribute("href", "#" + heading.id);
+      link.textContent = heading.textContent.trim() || heading.id;
+      item.append(link);
+      list.append(item);
+    }
+    details.append(summary, list);
+    nav.append(details);
+    root.append(style, nav);
+  };
+  addEventListener("DOMContentLoaded", buildContents);
+  // The outline is navigation, not content. Every click inside it stops here,
+  // before the annotation layer's document listeners, so no click, modified
+  // or not, can start or extend a comment. Only then do modifiers decide
+  // whether a link navigates: a plain primary click jumps to its heading in
+  // either mode; a modified click does nothing.
+  const inContents = (event) =>
+    event.target instanceof Element && event.target.closest("[data-markdown-contents-host]") !== null;
+  // Pointer and key input inside the outline never reaches the annotation
+  // layer either. Its hover box would otherwise settle on an outline entry,
+  // which no comment anchor can name, and a later keyboard click elsewhere
+  // would comment on that entry. Leaving the page clears that hover state, so
+  // entering the outline does the same once. Space and Enter belong to the
+  // outline's summary and links, not to an open comment draft.
+  let pointerInContents = false;
+  addEventListener("mousemove", (event) => {
+    const inside = inContents(event);
+    if (inside && !pointerInContents) document.dispatchEvent(new MouseEvent("mouseleave"));
+    pointerInContents = inside;
+    if (inside) event.stopPropagation();
+  }, true);
+  addEventListener("keydown", (event) => {
+    if (inContents(event) && (event.key === " " || event.key === "Enter")) event.stopPropagation();
+  }, true);
+  addEventListener("click", (event) => {
+    if (!inContents(event)) return;
+    event.stopPropagation();
+    const origin = event.composedPath()[0];
+    const link = origin instanceof Element ? origin.closest("a[href^='#']") : null;
+    if (link === null) return;
+    event.preventDefault();
+    if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    location.href = new URL(link.getAttribute("href"), document.URL).href;
+  }, true);
   addEventListener("click", (event) => {
     if (event.defaultPrevented || event.button !== 0) return;
     const link = event.target instanceof Element ? event.target.closest("a[data-review-link]") : null;

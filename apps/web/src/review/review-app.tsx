@@ -84,10 +84,10 @@ import {AgentLogos} from "./review-share-agent.tsx";
 import {useSelectionEditor} from "./review-selection.tsx";
 import {ReviewKeyboardShortcuts, SingleKeyShortcuts, useReviewShortcuts} from "./review-shortcuts.tsx";
 import {phoneScreen, useReviewPanels} from "./use-review-panels.ts";
+import {readInitialTheme, type ReviewTheme} from "./review-theme.ts";
 import {useReviewResizablePanel} from "./use-review-resizable-panel.ts";
 import {useWebmcp, type WebmcpBindings} from "./webmcp.tsx";
 
-type ReviewTheme = "dawn" | "moon";
 type InspectorTab = "comments" | "details" | "files" | "history";
 const wideScreen = window.matchMedia("(min-width: 1360px)");
 
@@ -2058,16 +2058,6 @@ function ReviewGate({
       </section>
     </main>
   );
-}
-
-function readInitialTheme(): ReviewTheme {
-  try {
-    return window.localStorage.getItem("artifact-review-theme") === "dawn"
-      ? "dawn"
-      : "moon";
-  } catch {
-    return "moon";
-  }
 }
 
 function reviewPreviewKind(

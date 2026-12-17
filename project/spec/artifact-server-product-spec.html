@@ -1889,6 +1889,27 @@
                 </p>
               </div>
             </article>
+            <article class="feature-row" id="markdown-contents">
+              <h3>Markdown contents and image captions (fork addition)</h3>
+              <div class="feature-copy">
+                <p>
+                  This fork-local addition is not part of upstream Artifact Server. A rendered
+                  Markdown document with two or more linkable headings starts with a collapsed
+                  Contents outline. Its entries are the heading texts, as plain text, and each links
+                  to its heading in the same document. A heading whose generated ID the sanitizer
+                  removes, such as one titled "Title", cannot be linked and is left out of the
+                  outline. The outline works by pointer and keyboard in both
+                  Annotate and Interact modes and never becomes a comment target; authored links
+                  in the document keep their usual comment behavior. No click inside the outline,
+                  with or without a modifier key, starts a comment or adds a target to an open one;
+                  hovering an entry does not aim later comments at it, and Space and Enter operate
+                  the outline rather than an open comment.
+                  The document script builds the outline from the sanitized headings in a layer
+                  that comment anchors and restored-comment text search do not read, so an authored
+                  link or passage that repeats an entry keeps its comments after a reload. An image
+                  with a Markdown title shows that title as a plain-text caption below it. Captions
+                  are part of the single render and pass through the same sanitizer as the rest of
+                  the document.
             <article class="feature-row" id="markdown-source-references">
               <h3>Point Markdown comments at source lines (fork addition)</h3>
               <div class="feature-copy">
@@ -2030,6 +2051,20 @@
                 </p>
               </div>
             </article>
+            <article class="feature-row" id="agent-author-tag">
+              <h3>Agent comments are labeled (fork addition)</h3>
+              <div class="feature-copy">
+                <p>
+                  This fork-local addition is not part of upstream Artifact Server. Review shows a
+                  visible "Agent" tag beside the author name on every comment thread and reply that
+                  a service principal wrote, which is the principal kind that agent connections use.
+                  The tag comes from the principal kind recorded with the comment, so it stays
+                  correct after the agent disconnects. A key issued to a member acts as that member
+                  and is not tagged, and an author's name never adds or removes the tag. Screen
+                  readers hear the name followed by "Agent".
+                </p>
+              </div>
+            </article>
             <article class="feature-row">
               <h3>Original files</h3>
               <div class="feature-copy">
@@ -2040,6 +2075,19 @@
                   selected immutable version. The server streams the archive; the browser does not
                   rebuild or buffer all published files. Opening or downloading an artifact does
                   not alter the stored version.
+                </p>
+              </div>
+            </article>
+            <article class="feature-row" id="system-theme">
+              <h3>First visit follows the system theme (fork addition)</h3>
+              <div class="feature-copy">
+                <p>
+                  This fork-local addition is not part of upstream Artifact Server. When the browser
+                  has no stored Review theme, Review opens in its light theme on a system set to a
+                  light color scheme and in its dark theme otherwise, and the reviewed artifact's
+                  frame follows the same theme. Review stores the theme it uses, and a stored choice
+                  always wins over the system setting. When the browser denies storage, every visit
+                  follows the system setting and the theme button still works for that tab.
                 </p>
               </div>
             </article>

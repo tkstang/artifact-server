@@ -96,6 +96,9 @@ required_source_sections:
   safety: [SEC-001, SEC-002, SEC-003, SEC-004]
   scope: [SCP-001, SCP-002, SCP-003]
   markdown-preview: [MDV-001, MDV-002, MDV-003, MDV-004]
+  system-theme: [THM-001]
+  agent-author-tag: [ATG-001]
+  markdown-contents: [MOL-001]
   implementation: [REL-001, REL-002, REL-003, REL-004]
   decisions: [GATE-001, GATE-002, GATE-003]
 
@@ -2765,6 +2768,26 @@ requirements:
         run: project/evidence/browser.json
         recorded_at: "2026-08-23T23:50:31.798Z"
 
+  # Fork-local requirement (tkstang/artifact-server); not part of upstream.
+  - id: THM-001
+    kind: behavior
+    behavior: With no stored theme choice, Review and its review frame open in dawn on a light system color scheme and moon on a dark one; a stored choice always wins and every toggle is stored.
+    owner: web-application
+    source: {file: artifact-server-product-spec.html, anchor: system-theme}
+    acceptance:
+      behavior: {id: THM-001-B, description: "A first visit on a light scheme opens dawn and on a dark scheme opens moon, with the review frame matching and axe passing; a toggled choice is stored and beats the opposite system scheme after reload."}
+      failure: {id: THM-001-F, description: "An unrecognized stored value and storage that throws both fall back to the system scheme without page errors, and the toggle still works for the tab."}
+    deployments: *all
+    status: behavior_verified
+    proof_gap: Local Chromium evidence uses Playwright color-scheme emulation. Review stores the theme it opens with, as upstream did, so a later system change applies only after the stored value is cleared. Team-deployment evidence remains unrecorded.
+    depends_on: [CMT-015]
+    evidence:
+      - deployment: local
+        tests: [THM-001-B, THM-001-F]
+        result: pass
+        run: project/evidence/thm-001-system-theme-browser.json
+        recorded_at: "2026-12-16T21:50:46.622Z"
+
   - id: CMT-016
     kind: behavior
     behavior: A Review URL resolves its named project, artifact, and version directly, independent of catalog pagination, and preserves that exact identity through loading, refresh, and browser history.
@@ -2845,6 +2868,26 @@ requirements:
         result: pass
         run: project/evidence/browser.json
         recorded_at: "2026-08-25T19:16:53.330Z"
+
+  # Fork-local requirement (tkstang/artifact-server); not part of upstream.
+  - id: ATG-001
+    kind: behavior
+    behavior: Review shows a visible, accessible Agent tag beside the author of every comment thread and reply written by a service principal, decided by the recorded principal kind rather than agent presence or the author's name.
+    owner: web-application
+    source: {file: artifact-server-product-spec.html, anchor: agent-author-tag}
+    acceptance:
+      behavior: {id: ATG-001-B, description: "A service-principal thread and reply show the Agent tag beside the name while a person's reply does not; the name stays the author's text and control names, the tag passes axe in dawn and moon, and at 390 px a long agent name on a thread and on a reply, whose header also holds its actions button, truncates inside its card while the tag stays beside it and in view."}
+      failure: {id: ATG-001-F, description: "A comment written with a key named Agent, issued to a member named Agent Smith, is not tagged, and a service-principal comment is tagged although no agent has ever connected."}
+    deployments: *all
+    status: behavior_verified
+    proof_gap: Local Chromium evidence proves the tag on thread cards and replies in both themes and at 390 px. Review has no margin notes, and dispatch receipts name the recipient agent rather than a comment author, so neither shows the tag. Team-deployment evidence remains unrecorded.
+    depends_on: [CMT-019]
+    evidence:
+      - deployment: local
+        tests: [ATG-001-B, ATG-001-F]
+        result: pass
+        run: project/evidence/atg-001-agent-author-tag-browser.json
+        recorded_at: "2026-12-16T22:53:19.974Z"
 
   - id: CMT-020
     kind: constraint
@@ -5348,6 +5391,24 @@ requirements:
         recorded_at: "2026-12-14T01:33:25.000Z"
 
   # Fork-local requirement (tkstang/artifact-server); not part of upstream.
+  - id: MOL-001
+    kind: behavior
+    behavior: A rendered Markdown document with two or more linkable headings starts with a collapsed Contents outline whose links reach each heading by pointer and keyboard in Annotate and Interact modes without becoming comment targets, and an image's Markdown title appears as an escaped caption.
+    owner: web-application
+    source: {file: artifact-server-product-spec.html, anchor: markdown-contents}
+    acceptance:
+      behavior: {id: MOL-001-B, description: "Toggle the outline and follow its links by pointer and keyboard in Annotate and Interact modes without opening a comment, in dawn and moon with axe passing on the document, and at 390 px without horizontal overflow; a titled image shows its caption and an untitled one shows none."}
+      failure: {id: MOL-001-F, description: "Heading and title markup stays literal text, authored HTML cannot imitate the outline, an authored fragment link still opens a comment in Annotate mode, a Shift-click on an outline entry adds nothing to an open draft, hovering an outline entry does not redirect a later keyboard comment on an authored link, Space on the outline's summary toggles it with a draft open, a drag-selected authored link with the same destination and label as an outline entry keeps its marker after a reload, and a one-heading document has no outline."}
+    deployments: *all
+    status: behavior_verified
+    proof_gap: Local Chromium evidence proves the outline and captions. The same run records MDV-001 through MDV-004 and the Review fragment-link tests passing with the outline in place, including MDV-004-F's 1 MiB render bound. Outline size is not capped, so a document with thousands of headings builds a longer outline in the document script; no controlled baseline was recorded for that case. Team-deployment evidence remains unrecorded.
+    depends_on: [MDV-001, MDV-004]
+    evidence:
+      - deployment: local
+        tests: [MOL-001-B, MOL-001-F]
+        result: pass
+        run: project/evidence/mol-001-markdown-contents-browser.json
+        recorded_at: "2026-12-16T22:51:05.072Z"
   - id: MSP-001
     kind: behavior
     behavior: A comment created on a Markdown Preview stores a markdownSource reference computed by the application document from its own render of the exact version, giving the 1-based inclusive lines, nearest heading, and capped LF-normalized source of the smallest rendered block containing the primary target; the review frame can neither supply nor alter it, and an unresolvable target saves the comment without it.

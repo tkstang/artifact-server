@@ -10,6 +10,7 @@ Build toward the contracts in `project/spec/conformance.yml`. Product prose live
 - Do not use module mocks. Tests should use real application services, temporary disk storage, temporary SQLite databases, and real HTTP boundaries where those behaviors matter.
 - Test observable behavior and failure recovery, not private implementation details.
 - Name conformance tests with their requirement IDs, such as `ART-004-B` and `ART-004-F`.
+- Review's first-visit theme follows the system color scheme (THM-001). `playwright.config.ts` emulates a dark scheme so browser tests start in moon; a test that needs dawn or a light system must set its own scheme, for example with `page.emulateMedia({colorScheme: "light"})`.
 - A feature is not complete until its normal and hostile tests pass and durable evidence can be attached to the ledger.
 - Preserve immutable version bytes and IDs across retries, crashes, restarts, and restores.
 - Never let untrusted paths, hostnames, tokens, or installation IDs select raw storage locations.
