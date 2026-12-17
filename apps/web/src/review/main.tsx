@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { installDraftGuard } from "@/components/comments/comment-drafts";
 
 import { ReviewApp } from "./review-app.tsx";
+import { readInitialTheme } from "./review-theme.ts";
 import "../index.css";
 import "./review.css";
 
@@ -11,12 +12,7 @@ import "./review.css";
 // logout purge must not depend on which screen is mounted.
 installDraftGuard();
 
-let initialTheme: "dawn" | "moon" = "moon";
-try {
-  if (window.localStorage.getItem("artifact-review-theme") === "dawn") initialTheme = "dawn";
-} catch {
-  // The default theme works without browser storage.
-}
+const initialTheme = readInitialTheme();
 document.documentElement.dataset["reviewTheme"] = initialTheme;
 document.documentElement.classList.toggle("dark", initialTheme === "moon");
 

@@ -15,6 +15,8 @@ Open a Review link to work on the version and file the sender selected. In full 
 - In **History**, select **Versions** to compare two versions or **Activity** to see what happened. Opening an older version leaves the current release alone. **Make current** requires confirmation.
 - Drag a panel divider to change its width. Shift-click it to restore the default. With the divider focused, use the left and right arrows to resize it or **Shift+Enter** to reset it. A plain click or **Enter** closes the panel.
 
+On a first visit, Review uses a light or dark theme to match your system setting. **Use light theme** and **Use dark theme** switch it, and Review remembers your choice in this browser.
+
 Open **Keyboard shortcuts** in the catalog footer to see the available keys or turn off single-key shortcuts. When those shortcuts are enabled, **?** opens the same list.
 
 ## Share a review
