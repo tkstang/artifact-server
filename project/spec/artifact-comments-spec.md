@@ -311,6 +311,35 @@ version and commenting surface.
 The first shell slice adds no product-specific keyboard shortcuts; normal
 browser focus and button semantics remain intact.
 
+### HTML fragment navigation
+
+In Interact mode, ordinary same-frame fragment-only links in HTML previews
+perform a real same-document fragment navigation of the rendered document,
+whose URL stays `about:srcdoc` with the new fragment. The browser scrolls to an
+element ID or legacy named anchor, applies `:target`, records the fragment in
+frame history, and fires `hashchange`, so hash-based routers inside an
+artifact work. Encoded fragments and keyboard activation work; an empty or
+`top` fragment returns to the top. Missing or malformed targets change only the
+fragment and cannot navigate to the injected resource base URL. Authored
+element and document click cancellation and Annotate mode retain ownership of
+their gestures. Modified clicks, downloads, and other browsing targets retain
+their authored behavior. The preview preserves stored artifact bytes, relative
+resource resolution, the frame Content Security Policy, and the opaque-origin
+sandbox.
+
+### HTML embedded pages
+
+An HTML artifact can embed its own pages with `<iframe>`. Review loads them from
+the content host, including lazy, script-created, and deeper nested frames. The
+frame Content Security Policy permits only content hosts as frame sources, the
+same hosts it already permits for scripts, styles, and requests. Every embedded
+page inherits the opaque-origin sandbox. Pages from the application origin or
+any other origin stay blocked.
+
+The same rule lets an ordinary link open another page of the artifact inside the
+preview in Interact mode. Review still names the file it opened, and comments
+cannot be anchored to the linked page until the reader selects that file.
+
 ### Review route resolution
 
 The project, artifact, and version named in a Review URL are authoritative. The

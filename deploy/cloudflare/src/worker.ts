@@ -1,8 +1,14 @@
-import {Effect, Layer, ManagedRuntime, Redacted} from "effect";
+import {Effect, Layer, ManagedRuntime, Option, Redacted, Schema} from "effect";
 
 import type {ApplicationRuntime} from "../../../src/application/application-runtime.js";
 import {ExpiredStagingCleanupService} from
   "../../../src/application/expired-staging-cleanup.js";
+import {
+  maximumSessionLifetimeHours,
+  SessionLifetimeHours,
+  SessionLifetimeHoursFromString,
+  sessionLifetimeMillisecondsFromHours,
+} from "../../../src/core/session-lifetime.js";
 import {SystemClock, SystemIdGenerator} from "../../../src/core/system.js";
 import {
   browserLoginKinds,
@@ -45,6 +51,8 @@ import {
 } from "../../../src/identity/oidc-identity-provider.js";
 import {createWorkOsHostedAuthentication} from
   "../../../src/identity/workos-hosted-authentication.js";
+import {parseOidcAdmissionPolicy} from
+  "../../../src/identity/oidc-admission-policy.js";
 
 /** Bindings and variables the deployed Artifact Server worker reads. */
 export interface WorkerEnvironment {
@@ -57,6 +65,8 @@ export interface WorkerEnvironment {
   readonly ARTIFACT_SERVER_CLOUDFLARE_ARTIFACTS_NAMESPACE?: string;
   readonly ARTIFACT_SERVER_D1_DATABASE: D1Database;
   readonly ARTIFACT_SERVER_INSTALLATION_ID: string;
+  readonly ARTIFACT_SERVER_OIDC_AUTO_ADMIT?: string;
+  readonly ARTIFACT_SERVER_OIDC_ALLOWED_EMAIL_DOMAINS?: string;
   readonly ARTIFACT_SERVER_OIDC_CLIENT_ID?: string;
   readonly ARTIFACT_SERVER_OIDC_CLIENT_SECRET?: string;
   readonly ARTIFACT_SERVER_OIDC_ISSUER?: string;
@@ -65,6 +75,7 @@ export interface WorkerEnvironment {
   readonly ARTIFACT_SERVER_QUALIFICATION_MODE?: "enabled";
   readonly ARTIFACT_SERVER_R2_BUCKET: R2Bucket;
   readonly ARTIFACT_SERVER_REQUEST_LOG_SAMPLE_RATE?: string | number;
+  readonly ARTIFACT_SERVER_SESSION_LIFETIME_HOURS?: string | number;
   readonly ARTIFACT_SERVER_WORKOS_API_KEY?: string;
   readonly ARTIFACT_SERVER_WORKOS_CLIENT_ID?: string;
   readonly ARTIFACT_SERVER_WORKOS_ISSUER?: string;
@@ -142,6 +153,14 @@ async function createCloudflareRuntime(
   environment: WorkerEnvironment,
 ): Promise<CloudflareRuntime> {
   validateEnvironment(environment);
+  const sessionLifetime = sessionLifetimeMilliseconds(environment);
+  const oidcIdentityProvider = oidcAuthentication(environment);
+  const admissionPolicy = oidcIdentityProvider === null ? null :
+    parseOidcAdmissionPolicy(
+      requireEnvironmentValue(environment.ARTIFACT_SERVER_OIDC_ISSUER),
+      environment.ARTIFACT_SERVER_OIDC_AUTO_ADMIT,
+      environment.ARTIFACT_SERVER_OIDC_ALLOWED_EMAIL_DOMAINS,
+    );
   await migrateD1(
     environment.ARTIFACT_SERVER_D1_DATABASE,
     environment.ARTIFACT_SERVER_INSTALLATION_ID,
@@ -158,7 +177,6 @@ async function createCloudflareRuntime(
     environment.ARTIFACT_SERVER_INSTALLATION_ID,
   );
   const gitHistory = await initializeGitHistory(environment, repository, blobs);
-  const oidcIdentityProvider = oidcAuthentication(environment);
   const hostedAuthentication = await workOsAuthentication(environment);
   const browserAccess = hostedAuthentication !== null
     ? privateTeamBrowserAccess(browserLoginKinds.workOs)
@@ -187,8 +205,14 @@ async function createCloudflareRuntime(
     localBootstrapCredential: null,
     protectBootstrapAdministrator: false,
     repository,
+    sessionLifetimeMilliseconds: sessionLifetime,
     staging,
   };
+  if (admissionPolicy !== null) {
+    Object.assign(applicationAdapters, {
+      externalIdentityAdmissionPolicy: admissionPolicy,
+    });
+  }
   if (gitHistory.provider !== null) {
     Object.assign(applicationAdapters, {gitHistoryProvider: gitHistory.provider});
   }
@@ -347,6 +371,8 @@ function oidcValues(
   environment: WorkerEnvironment,
 ): readonly (string | undefined)[] {
   return [
+    environment.ARTIFACT_SERVER_OIDC_AUTO_ADMIT,
+    environment.ARTIFACT_SERVER_OIDC_ALLOWED_EMAIL_DOMAINS,
     environment.ARTIFACT_SERVER_OIDC_CLIENT_ID,
     environment.ARTIFACT_SERVER_OIDC_CLIENT_SECRET,
     environment.ARTIFACT_SERVER_OIDC_ISSUER,
@@ -521,6 +547,27 @@ function requestLogSampleRate(environment: WorkerEnvironment): number {
   return Number.isFinite(configured)
     ? Math.min(1, Math.max(0, configured))
     : defaultCompletedRequestLogSampleRate;
+}
+
+const decodeConfiguredSessionLifetimeHours = Schema.decodeUnknownOption(
+  Schema.Union([SessionLifetimeHours, SessionLifetimeHoursFromString]),
+);
+
+function sessionLifetimeMilliseconds(
+  environment: WorkerEnvironment,
+): number | undefined {
+  const configured = environment.ARTIFACT_SERVER_SESSION_LIFETIME_HOURS;
+  if (configured === undefined) {
+    return undefined;
+  }
+  const hours = decodeConfiguredSessionLifetimeHours(configured);
+  if (Option.isNone(hours)) {
+    throw new Error(
+      "ARTIFACT_SERVER_SESSION_LIFETIME_HOURS must be an integer from 1 through " +
+        `${maximumSessionLifetimeHours}.`,
+    );
+  }
+  return sessionLifetimeMillisecondsFromHours(hours.value);
 }
 
 const readyComponent = {
