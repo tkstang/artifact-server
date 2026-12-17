@@ -15,7 +15,8 @@ const installation = await createTestInstallation();
 const server = await startTestServer(installation);
 const browser = await chromium.launch({headless: true});
 const context = await browser.newContext({
-  colorScheme: "light",
+  // Review follows the system scheme on a first visit; keep the dark captures.
+  colorScheme: "dark",
   viewport: {height: 900, width: 1440},
 });
 const page = await context.newPage();

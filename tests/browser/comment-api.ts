@@ -50,6 +50,13 @@ const createdReplySchema = z.object({
 
 export type CommentThread = z.infer<typeof threadSchema>;
 
+/** The installation's service token, or another API key when one is given. */
+function commentHeaders(fixture: BrowserFixture, idempotencyKey: string, token: string | undefined): Headers {
+  const headers = apiHeaders(fixture.installation, idempotencyKey);
+  if (token !== undefined) headers.set("Authorization", `Bearer ${token}`);
+  return headers;
+}
+
 /** Seed one reply through the same HTTP contract used by agents and Review. */
 export async function createReplyOverApi(
   fixture: BrowserFixture,
@@ -59,6 +66,8 @@ export async function createReplyOverApi(
     readonly idempotencyKey: string;
     readonly projectId?: string;
     readonly threadId: string;
+    /** An API key to write with instead of the installation's service token. */
+    readonly token?: string;
   },
 ): Promise<z.infer<typeof replySchema>> {
   const projectId = input.projectId ?? "prj_default";
@@ -66,7 +75,7 @@ export async function createReplyOverApi(
     `${fixture.server.baseUrl}/api/v1/artifacts/${input.artifactId}/comments/${input.threadId}/replies?projectId=${projectId}`,
     {
       body: JSON.stringify({body: input.body}),
-      headers: apiHeaders(fixture.installation, input.idempotencyKey),
+      headers: commentHeaders(fixture, input.idempotencyKey, input.token),
       method: "POST",
     },
   );
@@ -87,6 +96,8 @@ export async function createThreadOverApi(
     readonly idempotencyKey: string;
     readonly path?: string;
     readonly projectId?: string;
+    /** An API key to write with instead of the installation's service token. */
+    readonly token?: string;
     readonly versionId: string;
   },
 ): Promise<CommentThread> {
@@ -98,7 +109,7 @@ export async function createThreadOverApi(
     `${fixture.server.baseUrl}/api/v1/artifacts/${input.artifactId}/versions/${input.versionId}/comments?projectId=${projectId}`,
     {
       body: JSON.stringify(draft),
-      headers: apiHeaders(fixture.installation, input.idempotencyKey),
+      headers: commentHeaders(fixture, input.idempotencyKey, input.token),
       method: "POST",
     },
   );
