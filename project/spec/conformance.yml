@@ -96,9 +96,9 @@ required_source_sections:
   safety: [SEC-001, SEC-002, SEC-003, SEC-004]
   scope: [SCP-001, SCP-002, SCP-003]
   markdown-preview: [MDV-001, MDV-002, MDV-003, MDV-004]
-  markdown-contents: [MOL-001]
-  agent-author-tag: [ATG-001]
   system-theme: [THM-001]
+  agent-author-tag: [ATG-001]
+  markdown-contents: [MOL-001]
   implementation: [REL-001, REL-002, REL-003, REL-004]
   decisions: [GATE-001, GATE-002, GATE-003]
 
@@ -5409,3 +5409,21 @@ requirements:
         result: pass
         run: project/evidence/mol-001-markdown-contents-browser.json
         recorded_at: "2026-12-16T22:51:05.072Z"
+  - id: MSP-001
+    kind: behavior
+    behavior: A comment created on a Markdown Preview stores a markdownSource reference computed by the application document from its own render of the exact version, giving the 1-based inclusive lines, nearest heading, and capped LF-normalized source of the smallest rendered block containing the primary target; the review frame can neither supply nor alter it, and an unresolvable target saves the comment without it.
+    owner: web-application
+    source: {file: artifact-server-product-spec.html, anchor: markdown-source-references}
+    acceptance:
+      behavior: {id: MSP-001-B, description: "Comment on a nested list item with a second target, the second of two identical paragraphs, a table, a Mermaid diagram, a plain text selection, and a text selection across two list items, then read each thread over the HTTP comment API and observe exact block lines, section, and source on the primary target only (the list for the cross-item selection), with markers restoring after reload."}
+      failure: {id: MSP-001-F, description: "A review-frame selection carrying a forged markdownSource stores Review's own reference instead; a selector Review cannot find, one whose recorded text differs or is missing, or one whose quoted text the element does not contain, saves without the field; a text selection whose text occurs more than once in the document, counting text across a diagram but never its style sheet, saves without the field; a diagram SVG carrying another block's source marker still yields its own fence's lines; a legacy anchor without the field still restores its marker; a CRLF source yields original line numbers with LF-normalized text; and a comment on an older version keeps that version's lines after a new version shifts them."}
+    deployments: *all
+    status: behavior_verified
+    proof_gap: Local Chromium production-build evidence proves the HTTP comment API read; CMT-012-B proves a stored markdownSource anchor round-trips unchanged through the MCP and HTTP comment surfaces, but no browser test reads a Review-created reference over MCP. Source-map edge cases Marked tokenizes unusually (task-item checkboxes, rewritten nested lazy blockquotes, repeated link definitions Marked consumes without a token, unclosed fences) are proved by client tests of the source map, not in the browser. Known limits remain. After a block Review cannot place, such as one following a repeated link definition, no later block at that level carries a reference. An unclosed fence inside a blockquote ends at its last non-blank line, because Marked drops the quote's trailing blank lines, and a click on a textless diagram node saves without the field, because the frame quotes it with a generated label the element does not contain. Firefox, WebKit, and team-deployment evidence remain unrecorded.
+    depends_on: [MDV-001, MDV-003, CMT-014]
+    evidence:
+      - deployment: local
+        tests: [MSP-001-B, MSP-001-F]
+        result: pass
+        run: project/evidence/markdown-source-references-browser.json
+        recorded_at: "2026-12-16T23:37:50.008Z"

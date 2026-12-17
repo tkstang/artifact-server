@@ -152,6 +152,24 @@ Comments sent to an MCP-connected agent wait in that agent's inbox. Each MCP too
 
 Mailbox delivery waits for the agent's next tool call. It does not push work into the running session. Pi, OpenCode, and Claude Code (through a channel) receive the bundle live. [Compare the tiers and connect a live agent →](/docs/agents/)
 
+### Markdown source lines
+
+A comment made on a Markdown Preview can tell the agent which lines it points at. `comment_list` and `comment_get` return the stored anchor, which may include `markdownSource`:
+
+```json
+{
+  "markdownSource": {
+    "startLine": 8,
+    "endLine": 8,
+    "section": "Steps",
+    "sourceText": "  - Check the nested item",
+    "truncated": false
+  }
+}
+```
+
+The lines are 1-based and inclusive and cover the smallest rendered block that contains the comment's first target, such as a paragraph, list item, table, or a whole code or Mermaid fence. They describe the thread's own version and file. `section` is the nearest heading at or before the block, with whitespace collapsed and capped at 200 characters, or `""` when no heading precedes it. `sourceText` uses `\n` line endings and is capped at 2,000 characters. Review computes the field from its own render, so the previewed document cannot forge it. A text selection gets the field only when its text occurs exactly once in the rendered document. When Review cannot identify the block exactly, the field is absent and the comment still saves. This is a fork addition (MSP-001).
+
 ## Browser agents through WebMCP
 
 Review registers seven `artifact_server_` tools when the browser provides `document.modelContext`. These tools read the selected view and manage comments with the signed-in session.

@@ -13,6 +13,8 @@ import {
   type ReviewLink,
 } from "@/review-frame/protocol";
 
+import type {ReviewCommentAnchor} from "./markdown-source.ts";
+
 /*
  * The pieces every Review document surface shares: the isolated review frame
  * bridge and the loading and terminal states. HTML previews use them from the
@@ -40,7 +42,9 @@ export interface PreviewActions {
   readonly opening: boolean;
 }
 
-export interface PageSelection extends ReviewSelection {
+export interface PageSelection extends Omit<ReviewSelection, "anchor"> {
+  /** What the frame suggested, plus any reference Review computed itself. */
+  readonly anchor: ReviewCommentAnchor;
   readonly path: string;
   readonly edit: (action: "clear" | "flash" | "remove" | "pick" | "stop", key?: string) => void;
 }

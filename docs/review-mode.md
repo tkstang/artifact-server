@@ -10,6 +10,7 @@ Open a Review link to work on the version and file the sender selected. In full 
 
 - In **Annotate**, select text or a page element. Check the excerpt, add another target if needed and select **Post comment**. A numbered marker opens its thread. Use **Add a comment** in **Comments** for a note about the version as a whole.
 - A comment or reply written by an agent shows an **Agent** tag beside the author's name. The tag follows the account that wrote it, a service principal, so it stays after the agent disconnects. A key that acts for a member is not tagged.
+- On a Markdown Preview, a comment also records the source lines of the block you selected whenever Review can place that block exactly, so agents can open the right lines of that version. A text selection records lines only when its text appears once in the document; select a page element instead when it repeats. See [Markdown source lines on comments](./mcp.md#markdown-source-lines-on-comments).
 - Use **Cancel** on an unfinished reply to keep a local draft. Select **Resume reply** on that thread to continue. **Discard** removes the draft.
 - A Markdown file with two or more headings opens with a collapsed **Contents** list. Expand it and choose a heading to jump there, by pointer or keyboard, in either mode. Choosing a contents entry never starts a comment. An image with a Markdown title shows the title as a caption.
 - In **Files**, choose the file you want to preview. You can download that file or download the version as a ZIP when it contains several files.

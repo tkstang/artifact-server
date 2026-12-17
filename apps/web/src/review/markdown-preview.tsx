@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -12,6 +13,8 @@ import { api, type ArtifactVersion } from "@/api/client";
 import {formatBytes} from "@/lib/presentation";
 import { isOpenableUrl, type ReviewLink } from "@/review-frame/protocol";
 
+import {resolveMarkdownSource, withMarkdownSource} from "./markdown-source.ts";
+import type {MarkdownSourceMap} from "./markdown-source-map.ts";
 import {
   PreviewState,
   ReviewDocumentFrame,
@@ -28,7 +31,11 @@ const markdownPreviewByteLimit = 1_048_576;
 
 type RenderState =
   | {readonly status: "loading"}
-  | {readonly status: "ready"; readonly previewDocument: PreviewDocument}
+  | {
+    readonly status: "ready";
+    readonly previewDocument: PreviewDocument;
+    readonly sourceMap: MarkdownSourceMap;
+  }
   | {readonly status: "error"; readonly error: Error};
 
 /**
@@ -112,7 +119,7 @@ export function MarkdownPreview({
           versionLeaseBase(projectId, artifactId, version.version.id),
         ]);
         const {renderMarkdownDocument} = await renderer;
-        const html = await renderMarkdownDocument(text, {
+        const {html, sourceMap} = await renderMarkdownDocument(text, {
           baseHref,
           entryPath: entry.path,
           isLight: isLightRef.current,
@@ -122,6 +129,7 @@ export function MarkdownPreview({
         if (signal.aborted) return;
         setRender({
           previewDocument: {baseHref: null, entryPath: entry.path, html},
+          sourceMap,
           status: "ready",
         });
       } catch (cause) {
@@ -143,6 +151,31 @@ export function MarkdownPreview({
     if (isOpenableUrl(link.href)) window.open(link.href, "_blank", "noopener,noreferrer");
   }, [onSelectPath]);
 
+  // Comments record which source lines their target came from. The frame is
+  // untrusted, so the target is resolved against Review's own copy of the
+  // rendered document, parsed inertly on the first selection.
+  const {onSelectionChange} = bindings;
+  const renderedDocument = render.status === "ready" ? render : null;
+  const parsedRef = useRef<{readonly html: string; readonly document: Document} | null>(null);
+  const sourceBindings = useMemo((): ReviewFrameBindings => ({
+    ...bindings,
+    onSelectionChange: (selection) => {
+      if (selection === null) {
+        onSelectionChange(null);
+        return;
+      }
+      let reference = null;
+      if (renderedDocument !== null && !sourceView) {
+        const {html} = renderedDocument.previewDocument;
+        if (parsedRef.current?.html !== html) {
+          parsedRef.current = {document: new DOMParser().parseFromString(html, "text/html"), html};
+        }
+        reference = resolveMarkdownSource(selection.anchor, parsedRef.current.document, renderedDocument.sourceMap);
+      }
+      onSelectionChange({...selection, anchor: withMarkdownSource(selection.anchor, reference)});
+    },
+  }), [bindings, onSelectionChange, renderedDocument, sourceView]);
+
   // The review frame loads while the document renders, and is revealed once
   // initialised; the loading state sits over it until then.
   const preview = render.status === "error" ? (
@@ -158,7 +191,7 @@ export function MarkdownPreview({
   ) : (
     <>
       <ReviewDocumentFrame
-        bindings={bindings}
+        bindings={sourceBindings}
         linkRelay
         onOpenLink={openLink}
         previewDocument={render.status === "ready" ? render.previewDocument : null}

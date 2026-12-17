@@ -122,11 +122,18 @@ describe("comment surface parity and change polling", () => {
   test("CMT-012-B: HTTP and MCP drive the same comment operations and page changes with a since time and a cursor", async () => {
     expect.hasAssertions();
     const published = await publishArtifact("comment-parity-behavior");
+    // A Markdown Preview anchor with Review's source reference (MSP-001) is opaque to both surfaces.
+    const markdownAnchor = {
+      htmlAnchor: {selector: "#steps", tagName: "h2", text: "Steps"},
+      markdownSource: {endLine: 5, section: "Steps", sourceText: "## Steps", startLine: 5, truncated: false},
+      originalText: "Steps",
+    };
 
     const overMcp = await callCommentTool(
       mcpThreadCreationSchema,
       "comment_create",
       {
+        anchor: markdownAnchor,
         artifactId: published.artifact.id,
         body: "Opened by the agent over MCP.",
         idempotencyKey: "comment-parity-mcp-create-one",
@@ -143,6 +150,7 @@ describe("comment surface parity and change polling", () => {
       )).json(),
     );
     expect(withoutLinks(readOverHttp.thread)).toEqual(overMcp.thread);
+    expect(readOverHttp.thread.anchor).toEqual(markdownAnchor);
     expect(readOverHttp.thread.links.self).toContain(overMcp.thread.id);
     expect(readOverHttp.thread.links.version).toContain(published.version.id);
 
@@ -151,7 +159,10 @@ describe("comment surface parity and change polling", () => {
       await (await apiFetch(
         "POST",
         versionCommentsRoute(published),
-        {body: {body: "Opened by the same principal over HTTP."}, key: "comment-parity-http-create-one"},
+        {
+          body: {anchor: markdownAnchor, body: "Opened by the same principal over HTTP."},
+          key: "comment-parity-http-create-one",
+        },
       )).json(),
     );
     const readOverMcp = await callCommentTool(
@@ -164,6 +175,7 @@ describe("comment surface parity and change polling", () => {
       },
     );
     expect(readOverMcp.thread).toEqual(withoutLinks(overHttp.thread));
+    expect(readOverMcp.thread.anchor).toEqual(markdownAnchor);
     expect(readOverMcp.thread.author.principalId)
       .toBe(overMcp.thread.author.principalId);
 
