@@ -1250,9 +1250,25 @@ select:focus-visible {
   color: var(--secondary-foreground);
 }
 
-.as-pill[data-access="public_link"] {
+.as-pill[data-access="public_link"],
+.as-pill[data-author-kind="agent"] {
   background: color-mix(in oklab, var(--as-iris) 16%, transparent);
   color: var(--as-iris);
+}
+
+/* The tag sits beside the name; the name still truncates first. */
+.as-pill[data-author-kind="agent"] {
+  flex: none;
+  margin-inline-end: auto;
+}
+
+.as-comment-card > header:has(> [data-author-kind="agent"]) {
+  flex-wrap: nowrap;
+}
+
+.as-comment-card > header strong:has(+ [data-author-kind="agent"]),
+.as-comment-replies header strong:has(+ [data-author-kind="agent"]) {
+  flex: 0 1 auto;
 }
 
 .as-app-footer {
@@ -3079,10 +3095,13 @@ select:focus-visible {
   min-width: 0;
 }
 
+/* A reply header is a grid item; without min-width: 0 a long author name
+   widens it past the card instead of truncating. */
 .as-comment-replies header {
   align-items: center;
   display: flex;
   gap: 0.5rem;
+  min-width: 0;
 }
 
 .as-comment-replies header strong {

@@ -9,6 +9,7 @@ Every artifact has a default `reviewMode`: `annotate` or `interact`. Existing ar
 Open a Review link to work on the version and file the sender selected. In full screen, open **Comments** to see the discussion. On a phone, **More** also gives you access to files and downloads. Use **Exit full screen** to return to the workspace.
 
 - In **Annotate**, select text or a page element. Check the excerpt, add another target if needed and select **Post comment**. A numbered marker opens its thread. Use **Add a comment** in **Comments** for a note about the version as a whole.
+- A comment or reply written by an agent shows an **Agent** tag beside the author's name. The tag follows the account that wrote it, a service principal, so it stays after the agent disconnects. A key that acts for a member is not tagged.
 - Use **Cancel** on an unfinished reply to keep a local draft. Select **Resume reply** on that thread to continue. **Discard** removes the draft.
 - In **Files**, choose the file you want to preview. You can download that file or download the version as a ZIP when it contains several files.
 - In **History**, select **Versions** to compare two versions or **Activity** to see what happened. Opening an older version leaves the current release alone. **Make current** requires confirmation.

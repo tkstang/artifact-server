@@ -357,19 +357,33 @@ export async function signInAdministrator(
   };
 }
 
-/** Issue one API key with an exact capability set, as an administrator does. */
+/** The administrator API's key request; a member ID makes the key act as that member. */
+interface ApiKeyRequest {
+  readonly capabilities: readonly string[];
+  readonly expiresAt: string;
+  readonly memberId?: string;
+  readonly name: string;
+}
+
+/**
+ * Issue one API key with an exact capability set, as an administrator does.
+ * Without a member it is a service key; with one it acts as that member.
+ */
 export async function issueApiKey(
   server: RunningTestServer,
   cookies: ApplicationCookies,
   capabilities: readonly string[],
   name: string,
+  memberId?: string,
 ): Promise<string> {
+  const serviceKey: ApiKeyRequest = {
+    capabilities: [...capabilities],
+    expiresAt: "2099-01-01T00:00:00.000Z",
+    name,
+  };
+  const request: ApiKeyRequest = memberId === undefined ? serviceKey : {...serviceKey, memberId};
   const response = await fetch(`${server.baseUrl}/api/v1/api-keys`, {
-    body: JSON.stringify({
-      capabilities: [...capabilities],
-      expiresAt: "2099-01-01T00:00:00.000Z",
-      name,
-    }),
+    body: JSON.stringify(request),
     headers: new Headers({
       "Content-Type": "application/json",
       Cookie: cookies.header,
