@@ -167,7 +167,13 @@ test.describe("Review send-all", () => {
       expect(dispatches).toHaveLength(2);
       expect(dispatches.flatMap((dispatch) => dispatch.threadIds)).toHaveLength(101);
 
-      await page.getByRole("button", {name: "Sent (101)"}).click();
+      // Open is empty because the agent holds the comments, not because they are resolved.
+      const openEmpty = page.locator(".as-inspector-empty")
+        .filter({hasText: "No open comments. 101 comments are with builder."});
+      await expect(openEmpty).toBeVisible();
+      await expect(page.getByRole("button", {name: "Sent (101)"})).toBeVisible();
+      await openEmpty.getByRole("button", {name: "View sent"}).click();
+      await expect(page.getByRole("combobox", {name: "Comment filter"})).toHaveValue("sent");
       await expect(page.locator(".as-comment-card")).toHaveCount(101);
       await expect(page.getByText("Queued", {exact: true})).toHaveCount(101);
       await expect(catalogRow).toBeVisible();
@@ -444,6 +450,15 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
     await page.clock.fastForward(9_000);
     await expect(undo).toHaveCount(0);
     await expect(filter.locator("option")).toHaveText(["Open (0)", "All unsent (1)", "Resolved (1)", "Sent (1)"]);
+    // A resolved thread does not make Open claim that the sent thread is resolved too.
+    const openEmpty = page.locator(".as-inspector-empty")
+      .filter({hasText: "No open comments. 1 comment is with studio."});
+    await expect(openEmpty).toBeVisible();
+    await expect(page.getByText("All comments on this version are resolved.")).toHaveCount(0);
+    await openEmpty.getByRole("button", {name: "View sent"}).click();
+    await expect(filter).toHaveValue("sent");
+    await expect(card).toBeVisible();
+    await filter.selectOption("open");
     await filter.press("a");
     await expect(filter).toHaveValue("all");
     await expect(heading).toBeVisible();

@@ -152,6 +152,17 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
     return state === "canceled" || state === "failed";
   });
   const resolvedThreads = session.threads.filter((thread) => thread.state === "resolved");
+  // Held open threads an agent still has; they are neither open here nor resolved.
+  const withAgentNames = sentThreads.flatMap(({id, state}) => {
+    const receipt = receipts.get(id);
+    return state === "open" && receipt !== undefined
+      && (dispatchIsCancelable(receipt.state) || receipt.state === "delivered")
+      ? [receipt.agentDisplayName] : [];
+  });
+  const withAgentRecipient = new Set(withAgentNames).size === 1 ? withAgentNames[0] : "agents";
+  const withAgentSummary = withAgentNames.length === 0 ? null : withAgentNames.length === 1
+    ? `No open comments. 1 comment is with ${withAgentRecipient}.`
+    : `No open comments. ${withAgentNames.length} comments are with ${withAgentRecipient}.`;
   const visibleThreads = view === "sent"
     ? sentThreads
     : view === "all"
@@ -371,9 +382,17 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
               ? "No comments on this version yet."
               : view === "sent"
                 ? "No sent comments on this version."
-                : view === "open" && resolvedThreads.length > 0
-                  ? "All comments on this version are resolved."
-                  : `No ${view} comments on this version.`}
+                : view === "open" && withAgentSummary !== null
+                  ? withAgentSummary
+                  : view === "open" && resolvedThreads.length > 0
+                    ? "All comments on this version are resolved."
+                    : `No ${view} comments on this version.`}
+            {view === "open" && withAgentSummary !== null ? (
+              <>
+                {" "}
+                <button className="as-button" onClick={showSent} type="button">View sent</button>
+              </>
+            ) : null}
           </p>
         ) : null}
         <ol className="as-comment-list">

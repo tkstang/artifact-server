@@ -3487,18 +3487,18 @@ requirements:
     owner: web-application
     source: {file: send-all-spec.md, anchor: conformance-ids-reserved-ledger-entries-land-with-the-build}
     acceptance:
-      behavior: {id: SND-001-B, description: "Load more than one API page of comments, send every open undispatched thread in one human action, and observe the exact count, complete Sent filter, Addressed state after resolution, pin removal, and canceled sends returning their threads to the open list."}
-      failure: {id: SND-001-F, description: "Pagination cannot lower the displayed count or omit a thread from send-all, and a sent thread cannot remain pinned or in the open list while a canceled thread cannot remain hidden."}
+      behavior: {id: SND-001-B, description: "Load more than one API page of comments, send every open undispatched thread in one human action, and observe the exact count, complete Sent filter, an empty Open filter that names how many comments are with which agent and offers View sent, Addressed state after resolution, pin removal, and canceled sends returning their threads to the open list."}
+      failure: {id: SND-001-F, description: "Pagination cannot lower the displayed count or omit a thread from send-all, a sent thread cannot remain pinned or in the open list, an empty Open filter cannot call comments still with an agent resolved even when another thread is resolved, and a canceled thread cannot remain hidden."}
     deployments: [local]
     status: behavior_verified
-    proof_gap: Local browser evidence uses one principal and exercises 101 comments as exactly two server-bounded dispatches; larger counts, more than two batches, and other deployments remain unrecorded.
+    proof_gap: Local browser evidence uses one principal and exercises 101 comments as exactly two server-bounded dispatches; larger counts, more than two batches, and other deployments remain unrecorded. The empty Open wording for comments held by more than one agent is not exercised in the browser.
     depends_on: [CMT-012, DSP-004, PRS-004]
     evidence:
       - deployment: local
         tests: [SND-001-B, SND-001-F]
         result: pass
-        run: project/evidence/browser.json
-        recorded_at: "2026-08-26T18:29:39.022Z"
+        run: project/evidence/snd-001-send-all-browser.json
+        recorded_at: "2026-12-18T01:52:13.413Z"
 
   - id: SND-002
     kind: behavior
