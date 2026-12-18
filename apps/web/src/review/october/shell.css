@@ -328,6 +328,38 @@
   padding: 0 0.35rem;
 }
 
+/* The bar's identity: the title, then the exact version as a quiet pill
+   (#11's label, restyled). An older version keeps its accent. */
+.as-focus-controls__identity {
+  align-items: center;
+}
+
+.as-focus-controls__version {
+  background: var(--as-surface-raised);
+  border-radius: 999px;
+  color: var(--as-subtle);
+  font-weight: 500;
+  padding: 0.05rem 0.45rem;
+}
+
+.as-focus-controls__version[data-past="true"] {
+  background: var(--as-iris-soft);
+  color: var(--as-iris);
+}
+
+/* Slim bar: Download and Exit say what they do when the window has room;
+   narrower windows keep upstream's icon buttons. */
+.as-focus-controls .as-focus-controls__exit .as-button__label {
+  display: none;
+}
+
+@media (min-width: 80rem) {
+  .as-focus-controls .as-focus-controls__wide .as-button__label,
+  .as-focus-controls .as-focus-controls__exit .as-button__label {
+    display: inline;
+  }
+}
+
 .as-focus-controls-dock .as-focus-controls__exit-edge,
 .as-focus-controls-dock .as-focus-controls__restore {
   border-radius: var(--as-radius-lg);

@@ -1484,6 +1484,8 @@ function ArtifactReview({
                     type="button"
                   >
                     <HugeiconsIcon aria-hidden="true" icon={ArrowShrinkIcon} strokeWidth={1.8} />
+                    {/* Fork (October design): shown on wide screens; see october/shell.css. */}
+                    <span className="as-button__label">Exit full screen</span>
                   </button>
                   <button
                     aria-label="Hide viewer controls"
