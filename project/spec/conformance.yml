@@ -2876,18 +2876,18 @@ requirements:
     owner: web-application
     source: {file: artifact-server-product-spec.html, anchor: agent-author-tag}
     acceptance:
-      behavior: {id: ATG-001-B, description: "A registered agent's thread and reply record registeredAgent and show the Agent tag beside the name, keeping both after the agent disconnects and its registration is deleted; another service key's reply reads Via API key without the tag and a person's reply shows neither; the name stays the author's text and control names, the labels pass axe in dawn and moon, and at 390 px a long agent name on a thread and on a reply, whose header also holds its actions button, truncates inside its card while the tag stays beside it and in view."}
+      behavior: {id: ATG-001-B, description: "A registered agent's thread and reply record registeredAgent and show the Agent tag beside the name, keeping both after the agent disconnects and its registration is deleted; another service key's reply reads Via API key without the tag and a person's reply shows neither; the name stays the author's text and control names, the labels pass axe in dawn and moon, and at 390 px a long agent name on a thread and on a reply, and a long service-key name on a reply, truncate inside their cards while the Agent tag or Via API key label stays beside the name and in view beside the reply's actions button."}
       failure: {id: ATG-001-F, description: "A comment written with a key named Agent, issued to a member named Agent Smith, gets neither label; a service key whose agent disconnected, or stopped polling past the registration retention, before the write is recorded as not an agent and reads Via API key; registering later never tags earlier comments; and another principal's live agent tags nothing."}
     deployments: *all
     status: behavior_verified
-    proof_gap: Local Chromium evidence proves both labels on thread cards and replies in both themes and at 390 px, and the conformance suite proves the write-time record on SQLite. The Cloudflare D1 runtime suite proves the record and its column migration locally. A Postgres parity test exists in the external-storage runtime suite, but its run is not recorded because it needs Docker. Review has no margin notes, dispatch receipts name the recipient agent rather than a comment author, and resolver attribution and dispatch senders do not carry the record, so none of them shows a label. Team-deployment evidence remains unrecorded.
+    proof_gap: Local Chromium evidence proves both labels on thread cards and replies in both themes and at 390 px, and the conformance suite proves the write-time record on SQLite. Each backend checks the registration inside the comment insert itself; no test forces a disconnect between check and write, because there is no separate check to interleave. The Cloudflare D1 runtime suite proves the record and its column migration locally, but not two isolates racing to add the column. The external-storage runtime suite proves the record and migration 15 on Postgres with Docker, with no ledger evidence file of its own. Review has no margin notes, dispatch receipts name the recipient agent rather than a comment author, and resolver attribution and dispatch senders do not carry the record, so none of them shows a label. Team-deployment evidence remains unrecorded.
     depends_on: [CMT-019, DSP-001]
     evidence:
       - deployment: local
         tests: [ATG-001-B, ATG-001-F]
         result: pass
         run: project/evidence/atg-001-agent-author-tag-browser.json
-        recorded_at: "2026-12-18T02:08:14.450Z"
+        recorded_at: "2026-12-18T02:24:40.595Z"
 
   - id: CMT-020
     kind: constraint

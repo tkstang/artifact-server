@@ -172,7 +172,7 @@ The lines are 1-based and inclusive and cover the smallest rendered block that c
 
 ### Registered-agent authors
 
-The `author` of every comment thread and reply carries `registeredAgent`. It is `true` when the writing principal had a registered agent at the moment of writing, connected or not, and `false` for every other writer, including service keys without an agent, member keys, signed-in people, and comments written before this field existed. The value never changes afterwards, so Review keeps the **Agent** tag after the agent disconnects; other service keys show **Via API key**. This is a fork addition (ATG-001).
+The `author` of every comment thread and reply carries `registeredAgent`. It is `true` when the writing principal had a registered agent at the moment of writing, connected or not, unless that registration had stopped polling for longer than the seven-day retention. It is `false` for every other writer, including service keys without an agent, member keys, signed-in people, and comments written before this field existed. The value never changes afterwards, so Review keeps the **Agent** tag after the agent disconnects; other service keys show **Via API key**. This is a fork addition (ATG-001).
 
 ## Browser agents through WebMCP
 

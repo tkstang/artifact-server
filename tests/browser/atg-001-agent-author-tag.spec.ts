@@ -79,11 +79,11 @@ async function issueMemberKey(
   return issueApiKey(fixture.server, administrator, commentCapabilities, name, memberId);
 }
 
-/** Where a long author name and its Agent tag land in one comment header. */
+/** Where a long author name and its Agent or Via API key label land in one comment header. */
 async function authorRowLayout(header: Locator) {
   return header.evaluate((node) => {
     const name = node.querySelector(":scope > strong");
-    const tag = node.querySelector(":scope > [data-author-kind='agent']");
+    const tag = node.querySelector(":scope > [data-author-kind]");
     if (name === null || tag === null) throw new Error("Missing author name or tag.");
     const nameBox = name.getBoundingClientRect();
     const tagBox = tag.getBoundingClientRect();
@@ -140,6 +140,12 @@ test("ATG-001-B: a registered agent's comments carry an accessible Agent tag, ot
     await createReplyOverApi(fixture, {
       artifactId: subject.artifactId, body: "Long-named agent reply",
       idempotencyKey: "atg-001-long-answer", threadId: longThread.id, token: longAgent.token,
+    });
+    const longKeyName = "Estuary gauge calibration export for the harbour office";
+    await createReplyOverApi(fixture, {
+      artifactId: subject.artifactId, body: "Long-named key reply",
+      idempotencyKey: "atg-001-long-key-answer", threadId: longThread.id,
+      token: await issueServiceKey(fixture, longKeyName),
     });
 
     await page.setViewportSize({width: 1440, height: 900});
@@ -200,6 +206,14 @@ test("ATG-001-B: a registered agent's comments carry an accessible Agent tag, ot
     await expect(longReplyTag).toBeInViewport({ratio: 1});
     await expect(longReply.getByRole("button", {name: `Actions for reply by ${longName}`, exact: true})).toBeInViewport({ratio: 1});
     expect(await authorRowLayout(longReplyHeader)).toEqual(fitsBesideTruncatedName);
+    // The wider "Via API key" label also stays beside a truncated long name.
+    const longKeyReply = longCard.getByRole("listitem").filter({hasText: "Long-named key reply"});
+    const longKeyHeader = longKeyReply.locator("header");
+    const longKeyLabel = longKeyHeader.locator("[data-author-kind='api-key']");
+    await longKeyLabel.scrollIntoViewIfNeeded();
+    await expect(longKeyLabel).toBeInViewport({ratio: 1});
+    await expect(longKeyReply.getByRole("button", {name: `Actions for reply by ${longKeyName}`, exact: true})).toBeInViewport({ratio: 1});
+    expect(await authorRowLayout(longKeyHeader)).toEqual(fitsBesideTruncatedName);
     await expectAccessible(page);
     // The narrow header hides the theme button; the stored preference selects moon.
     await page.evaluate(() => window.localStorage.setItem("artifact-review-theme", "moon"));
@@ -209,6 +223,9 @@ test("ATG-001-B: a registered agent's comments carry an accessible Agent tag, ot
     await expect(longTag).toBeInViewport({ratio: 1});
     await longReplyTag.scrollIntoViewIfNeeded();
     await expect(longReplyTag).toBeInViewport({ratio: 1});
+    await longKeyLabel.scrollIntoViewIfNeeded();
+    await expect(longKeyLabel).toBeInViewport({ratio: 1});
+    expect(await authorRowLayout(longKeyHeader)).toEqual(fitsBesideTruncatedName);
     await expectAccessible(page);
   } finally {
     await stopBrowserFixture(fixture);
