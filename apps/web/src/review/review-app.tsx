@@ -482,6 +482,26 @@ function ArtifactReview({
   const outsideResults = details !== null && selectedIndex < 0
     && !catalog.loading && catalog.error === null;
   const filteredOut = outsideResults && catalog.constrained && catalog.nextCursor === null;
+  // Fork (October design): an empty project says so once, in the catalog.
+  // The canvas stays quiet and the docked inspector steps aside until the
+  // first artifact arrives.
+  const projectEmpty = projectId !== "" && selectedArtifactId === null && !catalog.loading
+    && catalog.error === null && catalog.items.length === 0 && !catalog.constrained;
+  const wasProjectEmpty = useRef(false);
+  const inspectorClosedForEmpty = useRef(false);
+  useEffect(() => {
+    // Act on the change only, so the inspector can still be opened by hand.
+    if (projectEmpty === wasProjectEmpty.current) return;
+    wasProjectEmpty.current = projectEmpty;
+    if (projectEmpty) {
+      if (!inspectorOpen) return;
+      inspectorClosedForEmpty.current = true;
+      setInspectorOpen(false);
+    } else if (inspectorClosedForEmpty.current) {
+      inspectorClosedForEmpty.current = false;
+      if (!window.matchMedia("(max-width: 1180px)").matches) setInspectorOpen(true);
+    }
+  }, [inspectorOpen, projectEmpty, setInspectorOpen]);
 
   useEffect(() => {
     if (selectedArtifactId === null || projectId === "") {
@@ -1291,6 +1311,7 @@ function ArtifactReview({
               previewPanelRef.current?.focus({preventScroll: true});
             }}
             onSelect={selectArtifact}
+            projectId={projectId}
             selectedArtifactId={selectedArtifactId}
             versionCount={versions.length}
           />
@@ -1657,7 +1678,17 @@ function ArtifactReview({
               <div className="as-preview-error" role="alert">{detailError.message}</div>
             )}
             {selectedArtifactId === null ? (
-              <PreviewWelcome />
+              projectEmpty ? (
+                // Fork (October design): the catalog carries the publish steps.
+                <p className="as-preview-empty-hint">
+                  Nothing is published here yet.{" "}
+                  {catalogOpen ? "The catalog shows how to publish the first artifact." : (
+                    <button className="as-link-button" onClick={() => setCatalogOpen(true)} type="button">
+                      Open the catalog to publish the first one.
+                    </button>
+                  )}
+                </p>
+              ) : <PreviewWelcome />
             ) : detailLoading && details === null ? (
               <PreviewWelcome description="Loading artifact metadata and immutable history." title="Reading artifact" />
             ) : detailError !== null && selectedVersion === null ? (

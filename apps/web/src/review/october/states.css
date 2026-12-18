@@ -1,0 +1,123 @@
+/*
+ * October empty and error states: plain text on the canvas instead of
+ * framed cards, and an empty project that shows how to publish here.
+ */
+
+/* Empty project: the one place that says nothing is published yet. */
+.as-catalog-empty--project {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1.25rem 1rem;
+  text-align: start;
+}
+
+.as-catalog-empty--project strong {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.as-catalog-empty--project p {
+  color: var(--as-subtle);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.as-catalog-empty--project a {
+  color: var(--as-iris);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* The catalog rail is narrow, so the command takes the full width and
+   Copy sits under it. */
+.as-catalog-empty__command {
+  background: var(--as-surface);
+  border: 1px solid var(--as-border);
+  border-radius: var(--as-radius);
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.5rem 0.6rem;
+}
+
+.as-catalog-empty__command code {
+  font-family: var(--as-mono-font);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.as-catalog-empty__command .as-button {
+  justify-self: end;
+}
+
+@media (pointer: coarse) {
+  .as-catalog-empty__command .as-button {
+    min-height: 44px;
+  }
+}
+
+/* No matching artifacts: the clear action sits under the message. */
+.as-catalog-empty:not(.as-catalog-empty--project) {
+  display: grid;
+  justify-items: center;
+}
+
+.as-catalog-empty:not(.as-catalog-empty--project) .as-inline-state {
+  margin-block-end: 0.25rem;
+}
+
+/* The canvas beside an empty project stays quiet. */
+.as-preview-empty-hint {
+  color: var(--as-muted);
+  font-size: 0.875rem;
+  left: 50%;
+  line-height: 1.5;
+  margin: 0;
+  max-width: 24rem;
+  position: absolute;
+  text-align: center;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(100% - 2rem);
+}
+
+.as-link-button {
+  background: none;
+  border: 0;
+  color: var(--as-iris);
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Select, loading and unavailable states read as text, not as a card. */
+.as-preview-welcome {
+  background: transparent;
+  border: 0;
+}
+
+.as-preview-welcome > span {
+  display: none;
+}
+
+.as-preview-welcome h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.as-preview-welcome small {
+  font-size: 0.875rem;
+}
+
+/* An unavailable version leaves a short note in the inspector. */
+.as-inspector__body > .as-inspector-empty {
+  color: var(--as-subtle);
+  font-size: 0.8125rem;
+  margin: 0;
+  padding: 1rem;
+}
