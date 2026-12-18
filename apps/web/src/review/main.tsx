@@ -7,6 +7,8 @@ import { ReviewApp } from "./review-app.tsx";
 import { readInitialTheme } from "./review-theme.ts";
 import "../index.css";
 import "./review.css";
+// Fork: the October design layer, after upstream styles (docs/fork-design.md).
+import "./october/index.css";
 
 // Lives for the whole session, above every route: the leave prompt and the
 // logout purge must not depend on which screen is mounted.

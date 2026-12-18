@@ -1,0 +1,148 @@
+/*
+ * October design tokens (fork-owned). A warm, quiet neutral ramp shared with
+ * the document renderer, indigo for acting and amber for commenting, soft
+ * radii and three elevation levels. Text pairs are chosen for WCAG AA on
+ * their surfaces: ink 12.3:1 / 13.8:1, muted 5.5:1 / 6.8:1, white on the
+ * primary fill 7.9:1 / 5.4:1 (dawn / moon).
+ *
+ * Upstream defines its --as-* palette with `:root` (moon) and
+ * `:root[data-review-theme="dawn"]`; these rules use the same or higher
+ * specificity and load later, so they win without !important.
+ */
+
+/* shadcn tokens used by Tailwind components (dialogs, buttons, fields). */
+:root {
+  --background: #ffffff;
+  --foreground: #37352f;
+  --card: #ffffff;
+  --card-foreground: #37352f;
+  --popover: #ffffff;
+  --popover-foreground: #37352f;
+  --primary: #4338ca;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f0ec;
+  --secondary-foreground: #37352f;
+  --muted: #f1f0ec;
+  --muted-foreground: #6b6963;
+  --accent: #f1f0ec;
+  --accent-foreground: #37352f;
+  --destructive: #b42318;
+  --border: #e7e5df;
+  --input: #c9c6be;
+  --ring: #4338ca;
+  --chart-1: #e7e5df;
+  --chart-2: #6b6963;
+  --chart-3: #55534e;
+  --chart-4: #3f3d38;
+  --chart-5: #2a2925;
+  --sidebar: #f7f6f3;
+  --sidebar-foreground: #37352f;
+  --sidebar-primary: #4338ca;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f1f0ec;
+  --sidebar-accent-foreground: #37352f;
+  --sidebar-border: #e7e5df;
+  --sidebar-ring: #4338ca;
+}
+
+.dark {
+  --background: #1f1f1f;
+  --foreground: #e6e4df;
+  --card: #262626;
+  --card-foreground: #e6e4df;
+  --popover: #262626;
+  --popover-foreground: #e6e4df;
+  --primary: #5b5bd6;
+  --primary-foreground: #ffffff;
+  --secondary: #2a2a2a;
+  --secondary-foreground: #e6e4df;
+  --muted: #2a2a2a;
+  --muted-foreground: #a3a19b;
+  --accent: #2a2a2a;
+  --accent-foreground: #e6e4df;
+  --destructive: #ff9b92;
+  --border: #303030;
+  --input: #55534e;
+  --ring: #a5b4fc;
+  --chart-1: #e6e4df;
+  --chart-2: #a3a19b;
+  --chart-3: #7d7b76;
+  --chart-4: #55534e;
+  --chart-5: #303030;
+  --sidebar: #191919;
+  --sidebar-foreground: #e6e4df;
+  --sidebar-primary: #a5b4fc;
+  --sidebar-primary-foreground: #191919;
+  --sidebar-accent: #2a2a2a;
+  --sidebar-accent-foreground: #e6e4df;
+  --sidebar-border: #303030;
+  --sidebar-ring: #a5b4fc;
+}
+
+/* Review palette, dawn. */
+:root,
+:root[data-review-theme="dawn"] {
+  --as-radius: 6px;
+  --as-radius-lg: 10px;
+  --as-canvas: #f7f6f3;
+  --as-rail: #f7f6f3;
+  --as-surface: #ffffff;
+  --as-surface-raised: #f1f0ec;
+  --as-hover: #f1f0ec;
+  --as-selected: #ecebe7;
+  --as-text: #37352f;
+  --as-subtle: #6b6963;
+  --as-muted: #6b6963;
+  --as-border: #e7e5df;
+  --as-border-strong: #c9c6be;
+  --as-iris: #4338ca;
+  --as-iris-soft: #eef0ff;
+  --as-action: #4338ca;
+  --as-on-action: #ffffff;
+  --as-love: #b42318;
+  --as-love-soft: #fdecea;
+  --as-gold: #8a5a00;
+  --as-pine: #2f7d4f;
+  --as-foam: #f1f0ec;
+  /* Comments: markers, highlights and the quote bar share this warm accent. */
+  --as-annotation: #b45309;
+  --as-annotation-wash: rgb(245 158 11 / 22%);
+  /* Markers sit on author pages of any colour: white numeral at 5.0:1. */
+  --as-annotation-marker: #b45309;
+  --as-shadow-1: 0 1px 2px rgb(15 15 15 / 6%);
+  --as-shadow-2: 0 4px 12px rgb(15 15 15 / 10%), 0 1px 3px rgb(15 15 15 / 6%);
+  --as-shadow-3: 0 12px 32px rgb(15 15 15 / 16%), 0 2px 6px rgb(15 15 15 / 8%);
+  --as-scrim: rgb(15 15 15 / 28%);
+  --as-mono-font: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+  --as-settings-accent: var(--as-iris);
+}
+
+/* Review palette, moon: the October dark palette. */
+:root[data-review-theme="moon"] {
+  --as-canvas: #191919;
+  --as-rail: #191919;
+  --as-surface: #1f1f1f;
+  --as-surface-raised: #2a2a2a;
+  --as-hover: #2a2a2a;
+  --as-selected: #2e2e2e;
+  --as-text: #e6e4df;
+  --as-subtle: #a3a19b;
+  --as-muted: #a3a19b;
+  --as-border: #303030;
+  --as-border-strong: #55534e;
+  --as-iris: #a5b4fc;
+  --as-iris-soft: #2a2b45;
+  --as-action: #5b5bd6;
+  --as-on-action: #ffffff;
+  --as-love: #ff9b92;
+  --as-love-soft: #3a2422;
+  --as-gold: #f5c26b;
+  --as-pine: #7fc79a;
+  --as-foam: #2a2a2a;
+  --as-annotation: #f59e0b;
+  --as-annotation-wash: rgb(245 158 11 / 20%);
+  --as-shadow-1: 0 1px 2px rgb(0 0 0 / 30%);
+  --as-shadow-2: 0 4px 12px rgb(0 0 0 / 40%), 0 0 0 1px #303030;
+  --as-shadow-3: 0 12px 32px rgb(0 0 0 / 50%), 0 0 0 1px #303030;
+  --as-scrim: rgb(0 0 0 / 50%);
+}

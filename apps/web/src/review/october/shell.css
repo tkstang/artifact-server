@@ -1,0 +1,374 @@
+/* October shell: panels rest on a warm canvas; chrome recedes. */
+
+/* Catalog: the canvas itself, with rounded hover rows and two-line titles. */
+.as-catalog,
+.as-catalog__header {
+  background: var(--as-canvas);
+}
+
+.as-catalog__brand-mark {
+  border-radius: 8px;
+}
+
+.as-search {
+  background: var(--as-surface);
+  border: 1px solid var(--as-border);
+  border-radius: var(--as-radius);
+}
+
+.as-search:focus-within {
+  border-color: var(--as-iris);
+  box-shadow: 0 0 0 2px var(--as-iris-soft);
+}
+
+.as-catalog-sort select,
+.as-catalog-filter-trigger {
+  background: var(--as-surface);
+  border-color: var(--as-border);
+  border-radius: var(--as-radius);
+}
+
+.as-artifact-card {
+  border: 0;
+  border-radius: var(--as-radius);
+  min-height: 0;
+  padding: 0.6rem 0.65rem;
+}
+
+.as-artifact-card:hover {
+  background: var(--as-hover);
+}
+
+.as-artifact-card[data-selected="true"] {
+  background: var(--as-selected);
+  border-color: transparent;
+  box-shadow: inset 2px 0 0 var(--as-iris);
+}
+
+.as-artifact-card__title-row {
+  align-items: flex-start;
+}
+
+.as-artifact-card__title-row strong {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  display: -webkit-box;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.as-artifact-card[data-selected="true"] .as-artifact-card__title-row strong {
+  font-weight: 600;
+}
+
+.as-artifact-card__title-row > span {
+  margin-top: 0.1rem;
+}
+
+.as-artifact-card__meta {
+  font-size: 0.75rem;
+}
+
+/* Comment totals are information, not a call to act: muted, not accent. */
+.as-artifact-card__counts {
+  color: var(--as-muted);
+}
+
+.as-catalog__footer {
+  border-top-color: transparent;
+}
+
+.as-catalog__footer button {
+  font-size: 0.8125rem;
+}
+
+/* The document and the inspector are two quiet cards on the canvas. Their
+   outline is a shadow ring, not a border, so the panes keep upstream's
+   measured widths. */
+.as-preview-panel,
+.as-inspector {
+  background: var(--as-surface);
+  border: 0;
+  border-radius: var(--as-radius-lg) var(--as-radius-lg) 0 0;
+  box-shadow: 0 0 0 1px var(--as-border), var(--as-shadow-1);
+  margin-top: var(--as-gap);
+}
+
+.as-app[data-focus-mode="true"] .as-preview-panel {
+  box-shadow: none;
+  margin-top: 0;
+}
+
+.as-pane-header {
+  background: transparent;
+}
+
+/* Document header: identity first, actions quiet; Share is not a second
+   filled primary beside Send all. */
+.as-preview-header {
+  border-bottom: 1px solid var(--as-border);
+}
+
+.as-preview-header h1 {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  display: -webkit-box;
+  font-size: 1rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.as-version-switch {
+  background: var(--as-surface-raised);
+  border-radius: 999px;
+  color: var(--as-subtle);
+  font-size: 0.75rem;
+  font-weight: 500;
+  min-height: 1.5rem;
+  padding-inline: 0.55rem 0.4rem;
+}
+
+.as-version-switch[data-past="true"] {
+  background: var(--as-iris-soft);
+  color: var(--as-iris);
+}
+
+.as-preview-access {
+  font-size: 0.75rem;
+}
+
+.as-preview-header__saved {
+  color: var(--as-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+@container preview-panel (max-width: 48rem) {
+  .as-preview-header__saved {
+    display: none;
+  }
+}
+
+.as-preview-header__actions .as-button--primary {
+  background: transparent;
+  border-color: transparent;
+  color: var(--as-subtle);
+  font-weight: 500;
+}
+
+.as-preview-header__actions .as-button--primary:hover:not(:disabled) {
+  background: var(--as-hover);
+  color: var(--as-text);
+}
+
+/* Page mode: a quiet segmented pair; the pressed mode reads in the accent on
+   its own wash (about 8:1 in dawn, 9:1 in moon). */
+.as-mode-switch {
+  background: transparent;
+  border-radius: var(--as-radius);
+  padding: 0;
+}
+
+.as-mode-switch .as-icon-button {
+  border-radius: var(--as-radius);
+  color: var(--as-subtle);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.as-mode-switch .as-icon-button[data-active="true"] {
+  background: var(--as-iris-soft);
+  box-shadow: none;
+  color: var(--as-iris);
+}
+
+/* The document sits on plain paper, not inside a heavy frame. */
+.as-preview-panel__body {
+  background: var(--as-surface);
+  border-radius: 0;
+}
+
+.as-app-footer,
+.as-preview-footer {
+  color: var(--as-muted);
+  font-size: 0.75rem;
+}
+
+.as-preview-footer {
+  border-top: 1px solid var(--as-border);
+}
+
+/* Inspector tabs: text with a 2px underline; counts are small neutral pills. */
+.as-inspector__header {
+  border-bottom: 1px solid var(--as-border);
+  min-height: 3rem;
+  padding: 0 0.375rem;
+}
+
+.as-tab {
+  border-radius: 0;
+  color: var(--as-subtle);
+  flex: 0 0 auto;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  padding: 0 0.55rem;
+}
+
+.as-tab:hover {
+  color: var(--as-text);
+}
+
+.as-tab[data-active="true"] {
+  background: transparent;
+  box-shadow: inset 0 -2px 0 var(--as-iris);
+  color: var(--as-text);
+  font-weight: 600;
+}
+
+.as-tab > span {
+  background: var(--as-surface-raised);
+  border-radius: 999px;
+  color: var(--as-subtle);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  padding: 0 0.4rem;
+}
+
+.as-history-view > button {
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  min-height: 1.85rem;
+}
+
+.as-history-view button[aria-pressed="true"] {
+  background: var(--as-selected);
+  color: var(--as-text);
+}
+
+.as-inspector__body:focus-visible {
+  outline: 2px solid var(--as-iris);
+  outline-offset: -2px;
+}
+
+/* Details sections: quiet headings without meaningless count badges. */
+.as-inspector-section {
+  border-bottom-color: var(--as-border);
+}
+
+.as-inspector-section h2 {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.as-inspector-section > header span {
+  display: none;
+}
+
+.as-inspector-row {
+  font-size: 0.8125rem;
+}
+
+/* Focus bar: one floating surface of quiet ghost buttons. */
+.as-focus-controls {
+  border-radius: var(--as-radius-lg);
+  box-shadow: var(--as-shadow-2), 0 0 0 1px var(--as-border);
+  gap: 0.125rem;
+  padding: 0.25rem;
+}
+
+.as-focus-controls .as-focus-controls__button,
+.as-focus-controls .as-focus-controls__more {
+  background: transparent;
+  border-color: transparent;
+  color: var(--as-subtle);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  min-height: 2rem;
+}
+
+.as-focus-controls .as-focus-controls__share {
+  background: transparent;
+  color: var(--as-subtle);
+}
+
+.as-focus-controls .as-focus-controls__button:hover:not(:disabled),
+.as-focus-controls .as-focus-controls__more:hover {
+  background: var(--as-hover);
+  color: var(--as-text);
+}
+
+.as-focus-controls .as-focus-controls__button[data-active="true"],
+.as-focus-controls .as-focus-controls__button[data-active="true"]:hover:not(:disabled) {
+  background: var(--as-iris-soft);
+  border-color: transparent;
+  color: var(--as-iris);
+}
+
+.as-focus-controls__count {
+  background: var(--as-surface-raised);
+  border-radius: 999px;
+  color: var(--as-subtle);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  padding: 0 0.35rem;
+}
+
+.as-focus-controls-dock .as-focus-controls__exit-edge,
+.as-focus-controls-dock .as-focus-controls__restore {
+  border-radius: var(--as-radius-lg);
+  box-shadow: var(--as-shadow-2), 0 0 0 1px var(--as-border);
+  color: var(--as-subtle);
+}
+
+.as-focus-options__menu {
+  border-radius: var(--as-radius-lg);
+  box-shadow: var(--as-shadow-3);
+  padding: 0.25rem;
+}
+
+.as-focus-options__menu > * {
+  border-radius: var(--as-radius);
+  font-size: 0.8125rem;
+  min-height: 2.25rem;
+}
+
+.as-focus-options__menu > :is(:hover, :focus-visible) {
+  background: var(--as-hover);
+}
+
+/* Home overlay resources: soft cards rather than a ruled grid. */
+.as-home-resources {
+  background: var(--as-surface);
+  border-color: var(--as-border);
+  border-radius: var(--as-radius-lg);
+  box-shadow: var(--as-shadow-1);
+  overflow: hidden;
+}
+
+.as-home-resources__icon {
+  border-radius: var(--as-radius);
+}
+
+.as-home-resources__link:hover {
+  background: var(--as-hover);
+}
+
+/* The inspector card starts one gap below the top like the document card. */
+.as-inspector {
+  height: calc(100% - var(--as-gap));
+}
+
+.as-preview-header,
+.as-preview-footer {
+  padding-inline: 0.75rem;
+}
+
+.as-preview-footer {
+  padding-inline: 0.5rem;
+}

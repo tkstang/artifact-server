@@ -6,6 +6,8 @@ import { createRoot } from "react-dom/client";
 
 import { ReviewFrame } from "./review-frame.tsx";
 import "./review-frame.css";
+// Fork: October frame chrome (docs/fork-design.md).
+import "./october-frame.css";
 
 // The viewer's default seams persist settings in cookies, name authors from
 // that store, and lazily fetch a Plannotator skill catalog. Artifact Server
