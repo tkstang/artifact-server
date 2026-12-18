@@ -1,6 +1,7 @@
 import {expect, test} from "@playwright/test";
 
 import {publishNew} from "../support/publishing.js";
+import {apiHeaders} from "../support/runtime-harness.js";
 import {startBrowserFixture, stopBrowserFixture, type BrowserFixture} from "./browser-fixture.js";
 import {createThreadOverApi} from "./comment-api.js";
 import {htmlFile, publishFiles} from "./review-files-fixture.js";
@@ -253,12 +254,6 @@ test("CMT-015-B CMT-015-F: an empty project offers its publish command and keeps
     await page.keyboard.press("Enter");
     await expect(copy).toBeFocused();
 
-    // The inspector can still be opened and closed by hand while the project is empty.
-    await page.getByRole("button", {name: "Open inspector"}).click();
-    await expect(inspector).toBeVisible();
-    await page.getByRole("button", {name: "Close inspector"}).click();
-    await expect(inspector).toHaveCount(0);
-
     // A refresh that still finds nothing never opens the inspector, even while it runs.
     await page.route(/\/api\/v1\/artifacts\?/u, async (route) => {
       await new Promise((resolve) => { setTimeout(resolve, 400); });
@@ -308,6 +303,56 @@ test("CMT-015-F: without a clipboard API the publish command is selected for cop
     await expect(empty.getByRole("alert")).toHaveText("Clipboard unavailable. Copy the selected text manually.");
     expect(await page.evaluate(() => window.getSelection()?.toString() ?? ""))
       .toBe("artifactserver publish report.html --project prj_default");
+  } finally {
+    await stopBrowserFixture(fixture);
+  }
+});
+
+test("CMT-015-F: a dock the person closed stays closed across an empty project, and only an automatic close is undone", async ({browser}) => {
+  const fixture = await startBrowserFixture(browser);
+  const {page, server, installation} = fixture;
+  try {
+    const shelf = "Empty shelf";
+    const created = await fetch(`${server.baseUrl}/api/v1/projects`, {
+      body: JSON.stringify({name: shelf}),
+      headers: apiHeaders(installation, "empty-catalog-project"),
+      method: "POST",
+    });
+    expect(created.status).toBe(201);
+    await publishNew(server, installation, {
+      accessSetting: "account_required", content: "<h1>Existing</h1>", idempotencyKey: "empty-catalog-existing", name: "Existing", projectId: "prj_default",
+    });
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.goto(`${server.baseUrl}/review?project=prj_default`);
+    const inspector = page.getByRole("tablist", {name: "Artifact inspector"});
+    const existing = page.getByRole("heading", {name: "Existing", exact: true});
+    const switchTo = async (from: string, to: string): Promise<void> => {
+      await page.getByRole("button", {name: `Current project: ${from}`}).click();
+      await page.getByRole("option", {name: to}).click();
+    };
+    await expect(existing).toBeVisible();
+    await expect(inspector).toBeVisible();
+
+    // An inspector the person closed stays closed after visiting an empty project.
+    await page.getByRole("button", {name: "Close inspector"}).click();
+    await expect(inspector).toHaveCount(0);
+    await switchTo("Default", shelf);
+    await expect(page.getByText("No artifacts yet")).toBeVisible();
+    await expect(inspector).toHaveCount(0);
+    await switchTo(shelf, "Default");
+    await expect(existing).toBeVisible();
+    await expect(page.getByRole("button", {name: "Open inspector"})).toBeVisible();
+    await expect(inspector).toHaveCount(0);
+
+    // An inspector the empty project closed comes back with a populated project.
+    await page.getByRole("button", {name: "Open inspector"}).click();
+    await expect(inspector).toBeVisible();
+    await switchTo("Default", shelf);
+    await expect(page.getByText("No artifacts yet")).toBeVisible();
+    await expect(inspector).toHaveCount(0);
+    await switchTo(shelf, "Default");
+    await expect(existing).toBeVisible();
+    await expect(inspector).toBeVisible();
   } finally {
     await stopBrowserFixture(fixture);
   }

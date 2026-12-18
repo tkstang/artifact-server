@@ -394,7 +394,7 @@ function ArtifactReview({
   const targeting = editor.active !== null && inspectorTab === "comments";
   const {
     catalog: catalogPanelRef, catalogOpen, inspector: inspectorPanelRef, inspectorOpen,
-    overlay, phone, preview: previewPanelRef, setCatalogOpen, setInspectorOpen,
+    inspectorDockable, overlay, phone, preview: previewPanelRef, setCatalogOpen, setInspectorOpen,
   } = useReviewPanels({startInCatalog: initialLocation.artifactId === null, focusMode, targeting});
   const commentsInspectorRef = useRef<ReviewCommentsInspectorHandle>(null);
   const wide = useSyncExternalStore(subscribeToWidth, () => wideScreen.matches);
@@ -486,7 +486,9 @@ function ArtifactReview({
   // Fork (October design): an empty project says so once, in the catalog.
   // The canvas stays quiet and the docked inspector steps aside until a
   // load finds the first artifact.
-  const projectEmpty = useEmptyProject({catalog, projectId, selectedArtifactId, setInspectorOpen});
+  const projectEmpty = useEmptyProject({
+    catalog, inspectorDockable, inspectorOpen, projectId, selectedArtifactId, setInspectorOpen,
+  });
 
   useEffect(() => {
     if (selectedArtifactId === null || projectId === "") {

@@ -1,17 +1,4 @@
-import {useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from "react";
-
-// Upstream docks the inspector above this width; below it the inspector is a drawer.
-const drawerQuery = "(max-width: 1180px)";
-
-function subscribeToDock(update: () => void): () => void {
-  const query = window.matchMedia(drawerQuery);
-  query.addEventListener("change", update);
-  return () => query.removeEventListener("change", update);
-}
-
-function dockable(): boolean {
-  return !window.matchMedia(drawerQuery).matches;
-}
+import {useEffect, useLayoutEffect, useRef, useState} from "react";
 
 interface CatalogState {
   readonly constrained: boolean;
@@ -25,11 +12,18 @@ interface CatalogState {
  *
  * Only a finished, unfiltered catalog load decides. A refresh keeps the
  * last answer while it runs, so the inspector does not open and close
- * again. The dock closes when an empty project is shown at a docking width,
- * including after widening a phone or tablet view, and reopens once a load
- * finds an artifact. Opening or closing it by hand in between still works. */
-export function useEmptyProject({catalog, projectId, selectedArtifactId, setInspectorOpen}: {
+ * again. When an empty project is shown with the inspector docked open,
+ * including after widening a phone or tablet view, the dock closes. Only a
+ * dock this rule closed comes back, once a project with an artifact is
+ * shown: the empty project's first publication, or a switch to a populated
+ * project. A dock the person closed stays closed, and opening it by hand
+ * while the project is empty cancels the pending reopen. */
+export function useEmptyProject({
+  catalog, inspectorDockable, inspectorOpen, projectId, selectedArtifactId, setInspectorOpen,
+}: {
   readonly catalog: CatalogState;
+  readonly inspectorDockable: boolean;
+  readonly inspectorOpen: boolean;
   readonly projectId: string;
   readonly selectedArtifactId: string | null;
   readonly setInspectorOpen: (open: boolean) => void;
@@ -47,20 +41,24 @@ export function useEmptyProject({catalog, projectId, selectedArtifactId, setInsp
   const known = answer?.projectId === projectId ? answer.empty : null;
   const empty = known === true && selectedArtifactId === null;
   const hasArtifact = known === false || selectedArtifactId !== null;
-  const docked = useSyncExternalStore(subscribeToDock, dockable);
   const wasSuppressed = useRef(false);
-  const closedForEmpty = useRef(false);
+  const reopen = useRef(false);
   useLayoutEffect(() => {
-    const suppress = empty && docked;
+    const suppress = empty && inspectorDockable;
     const entering = suppress && !wasSuppressed.current;
     wasSuppressed.current = suppress;
-    if (entering) {
-      closedForEmpty.current = true;
-      setInspectorOpen(false);
-    } else if (hasArtifact && docked && closedForEmpty.current) {
-      closedForEmpty.current = false;
+    if (suppress) {
+      if (entering && inspectorOpen) {
+        reopen.current = true;
+        setInspectorOpen(false);
+      } else if (!entering && inspectorOpen) {
+        // Opened by hand while empty: that is the person's choice now.
+        reopen.current = false;
+      }
+    } else if (hasArtifact && inspectorDockable && reopen.current) {
+      reopen.current = false;
       setInspectorOpen(true);
     }
-  }, [docked, empty, hasArtifact, setInspectorOpen]);
+  }, [empty, hasArtifact, inspectorDockable, inspectorOpen, setInspectorOpen]);
   return empty;
 }
