@@ -2110,6 +2110,27 @@
                 </p>
               </div>
             </article>
+            <article class="feature-row" id="empty-project">
+              <h3>An empty project shows how to publish (fork addition)</h3>
+              <div class="feature-copy">
+                <p>
+                  This fork-local addition is not part of upstream Artifact Server. When a project
+                  has nothing published, Review's catalog shows the command that publishes a first
+                  artifact to that project, with a Copy button and a link to the MCP settings. If
+                  the browser cannot write to the clipboard, Review selects the command and says to
+                  copy it by hand. The canvas repeats the instruction only while the catalog is
+                  showing those steps, so a failed refresh or a search never leaves it behind.
+                </p>
+                <p>
+                  On a wide screen, the docked inspector closes while the project is empty, because
+                  it has nothing to show. A refresh does not open it again until it finds an
+                  artifact. Review reopens a dock it closed this way when the project's first
+                  artifact appears or when the person switches to a project with artifacts. A dock
+                  the person closed stays closed, and one they open while the project is empty
+                  stays open.
+                </p>
+              </div>
+            </article>
           </div>
 
         </section>

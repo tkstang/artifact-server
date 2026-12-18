@@ -216,7 +216,7 @@ test("CMT-015-B CMT-016-B: a phone starts in the list for a project and on the e
   }
 });
 
-test("CMT-015-B CMT-015-F: an empty project offers its publish command and keeps the inspector closed until a refresh finds the first artifact", async ({browser}) => {
+test("EMP-001-B EMP-001-F: an empty project offers its publish command and keeps the inspector closed until a refresh finds the first artifact", async ({browser}) => {
   const fixture = await startBrowserFixture(browser);
   const {context, page, server} = fixture;
   try {
@@ -241,8 +241,16 @@ test("CMT-015-B CMT-015-F: an empty project offers its publish command and keeps
     await expect(empty.getByRole("link", {name: "Settings → MCP"})).toHaveAttribute("href", "/review/settings/mcp");
     await expect(page.getByText("Nothing is published here yet.", {exact: false})).toBeVisible();
 
+    // A permitted write puts the exact command on the clipboard.
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], {origin: server.baseUrl});
+    await copy.click();
+    await expect(empty.getByRole("button", {name: "Copied publish command"})).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(command);
+    await expect(empty.getByRole("alert")).toHaveCount(0);
+    await expect(copy).toBeVisible();
+
     // A rejected write selects the command and says so.
-    await context.grantPermissions([], {origin: server.baseUrl});
+    await context.clearPermissions();
     await copy.click();
     await expect(empty.getByRole("alert")).toHaveText("Clipboard unavailable. Copy the selected text manually.");
     expect(await selected()).toBe(command);
@@ -254,11 +262,13 @@ test("CMT-015-B CMT-015-F: an empty project offers its publish command and keeps
     await page.keyboard.press("Enter");
     await expect(copy).toBeFocused();
 
-    // A refresh that still finds nothing never opens the inspector, even while it runs.
+    // A refresh that still finds nothing never opens the inspector, even while it runs:
+    // the catalog answer is held until the refresh shows its loading state.
+    const held = Promise.withResolvers<void>();
     await page.route(/\/api\/v1\/artifacts\?/u, async (route) => {
-      await new Promise((resolve) => { setTimeout(resolve, 400); });
+      await held.promise;
       await route.continue();
-    });
+    }, {times: 1});
     await page.evaluate(() => {
       new MutationObserver(() => {
         if (document.querySelector('[aria-label="Artifact inspector"]') !== null) {
@@ -269,12 +279,13 @@ test("CMT-015-B CMT-015-F: an empty project offers its publish command and keeps
     const refresh = rail.getByRole("button", {name: /Refresh artifacts/u});
     const listed = page.waitForResponse(/\/api\/v1\/artifacts\?/u);
     await refresh.click();
+    await expect(refresh).toHaveAttribute("aria-busy", "true");
+    held.resolve();
     await listed;
     await expect(refresh).toHaveAttribute("aria-busy", "false");
     await expect(empty.getByText("No artifacts yet")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.dataset["inspectorSeen"] ?? "never")).toBe("never");
     await expect(inspector).toHaveCount(0);
-    await page.unroute(/\/api\/v1\/artifacts\?/u);
 
     // The canvas repeats the publish line only while the catalog shows the steps.
     const hint = page.getByText("Nothing is published here yet.", {exact: false});
@@ -308,7 +319,7 @@ test("CMT-015-B CMT-015-F: an empty project offers its publish command and keeps
   }
 });
 
-test("CMT-015-F: without a clipboard API the publish command is selected for copying by hand", async ({browser}) => {
+test("EMP-001-F: without a clipboard API the publish command is selected for copying by hand", async ({browser}) => {
   const fixture = await startBrowserFixture(browser);
   const {page, server} = fixture;
   try {
@@ -328,7 +339,7 @@ test("CMT-015-F: without a clipboard API the publish command is selected for cop
   }
 });
 
-test("CMT-015-F: a dock the person closed stays closed across an empty project, and only an automatic close is undone", async ({browser}) => {
+test("EMP-001-F: a dock the person closed stays closed across an empty project, and only an automatic close is undone", async ({browser}) => {
   const fixture = await startBrowserFixture(browser);
   const {page, server, installation} = fixture;
   try {

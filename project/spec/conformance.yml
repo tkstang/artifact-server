@@ -2766,7 +2766,7 @@ requirements:
         tests: [CMT-015-B, CMT-015-F]
         result: pass
         run: project/evidence/cmt-015-focus-identity-browser.json
-        recorded_at: "2026-12-18T15:50:13.125Z"
+        recorded_at: "2026-12-18T02:33:05.567Z"
 
   # Fork-local requirement (tkstang/artifact-server); not part of upstream.
   - id: THM-001
@@ -2787,6 +2787,26 @@ requirements:
         result: pass
         run: project/evidence/thm-001-system-theme-browser.json
         recorded_at: "2026-12-18T02:09:45.543Z"
+
+  # Fork-local requirement (tkstang/artifact-server); not part of upstream.
+  - id: EMP-001
+    kind: behavior
+    behavior: A project with nothing published shows its publish command in the catalog with a Copy button that falls back to selecting the command for copying by hand, and the canvas repeats the instruction only while the catalog shows those steps. On a wide screen the docked inspector stays closed while the project is empty and reopens, if this rule closed it, when the project's first artifact appears or a populated project is shown; a dock the person closed or opened stays as they left it.
+    owner: web-application
+    source: {file: artifact-server-product-spec.html, anchor: empty-project}
+    acceptance:
+      behavior: {id: EMP-001-B, description: "An empty project's catalog shows the publish command for that project and a Settings link, Copy puts that exact command on the clipboard, the canvas button moves focus to Copy on a wide screen, the docked inspector stays closed after widening from a phone, and a refresh after the first publication shows the artifact with the inspector open."}
+      failure: {id: EMP-001-F, description: "A denied clipboard write and a missing clipboard API both select the command and say to copy it by hand; a refresh held in its loading state never shows the inspector; a failed refresh and a search that leaves the new artifact out both drop the canvas publish line; and a dock the person closed stays closed after visiting an empty project and coming back, while one the rule closed comes back."}
+    deployments: *all
+    status: behavior_verified
+    proof_gap: Local Chromium evidence only, with clipboard permission granted and cleared through Playwright. The quiet canvas while a known empty project reloads is not asserted on its own. Firefox, WebKit, and team-deployment evidence remain unrecorded.
+    depends_on: [CMT-015]
+    evidence:
+      - deployment: local
+        tests: [EMP-001-B, EMP-001-F]
+        result: pass
+        run: project/evidence/emp-001-empty-project-browser.json
+        recorded_at: "2026-12-18T16:10:33.920Z"
 
   - id: CMT-016
     kind: behavior
