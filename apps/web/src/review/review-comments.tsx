@@ -97,12 +97,13 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   useCommentViewport(commentsRoot);
   const filter = useRef<HTMLDivElement>(null);
   // Fork (October design): the filter is a row of segments; focus lands on
-  // the pressed one after the view changes.
-  const focusFilter = useCallback(() => {
-    window.requestAnimationFrame(() => {
-      filter.current?.querySelector<HTMLButtonElement>("[aria-pressed=\"true\"]")?.focus();
-    });
+  // the pressed one. focusFilter waits a frame for a view change to render.
+  const focusPressedFilter = useCallback(() => {
+    filter.current?.querySelector<HTMLButtonElement>("[aria-pressed=\"true\"]")?.focus();
   }, []);
+  const focusFilter = useCallback(() => {
+    window.requestAnimationFrame(focusPressedFilter);
+  }, [focusPressedFilter]);
   const [changing, setChanging] = useState<string | null>(null);
   const [resolved, setResolved] = useState<CommentThread | null>(null);
 
@@ -206,7 +207,8 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
       const cards = Array.from(commentsRoot.current?.querySelectorAll("article") ?? []);
       const card = cards.find((item) => item.dataset["thread"] === updated.id)
         ?? cards.find((item) => item.dataset["thread"] === neighbor?.id);
-      if (card === undefined) focusFilter();
+      // In this frame, so a Tab after the guard above is not overridden.
+      if (card === undefined) focusPressedFilter();
       else card.focus();
     });
   };
@@ -263,6 +265,8 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                 className="as-comment-segment"
                 key={value}
                 onClick={() => {
+                  // Pressing the current view changes nothing and keeps Undo.
+                  if (value === view) return;
                   setResolved(null);
                   setView(value);
                 }}
