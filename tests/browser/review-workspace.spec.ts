@@ -148,9 +148,12 @@ test("CMT-015-B: the full-screen bar names the artifact and exact version, marks
     await expect(sheet).toBeVisible();
     await expect(bar).toBeInViewport({ratio: 1});
     await expect(version).toBeInViewport({ratio: 1});
-    const barBounds = await bar.boundingBox();
-    const sheetBounds = await sheet.boundingBox();
-    expect((barBounds?.x ?? 0) + (barBounds?.width ?? Infinity)).toBeLessThanOrEqual(sheetBounds?.x ?? 0);
+    // The dock slides clear of the sheet over 270 ms; wait for it to settle.
+    await expect.poll(async () => {
+      const barBounds = await bar.boundingBox();
+      const sheetBounds = await sheet.boundingBox();
+      return (sheetBounds?.x ?? 0) - ((barBounds?.x ?? 0) + (barBounds?.width ?? Infinity));
+    }).toBeGreaterThanOrEqual(0);
 
     await page.goto(first.body.links.review);
     await expect(version).toHaveText("v1 · Past");
