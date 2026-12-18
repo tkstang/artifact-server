@@ -17,7 +17,7 @@ Open a Review link to work on the version and file the sender selected. In full 
 - In **History**, select **Versions** to compare two versions or **Activity** to see what happened. Opening an older version leaves the current release alone. **Make current** requires confirmation.
 - Drag a panel divider to change its width. Shift-click it to restore the default. With the divider focused, use the left and right arrows to resize it or **Shift+Enter** to reset it. A plain click or **Enter** closes the panel.
 
-On a first visit, Review uses a light or dark theme to match your system setting. **Use light theme** and **Use dark theme** switch it, and Review remembers your choice in this browser.
+On a first visit, Review uses a light or dark theme to match your system setting. **Use light theme** and **Use dark theme** switch it, and Review remembers your choice in this browser. The theme styles Review, not your artifact: in either theme, an HTML page shows a white canvas wherever it paints no background of its own, as in its own browser tab, so a page with no background gets black text on white. A page that sets its own background keeps it, a page that declares a dark color scheme gets the browser's dark canvas, and a partly transparent background now blends with white rather than with Review's dark theme.
 
 Open **Keyboard shortcuts** in the catalog footer to see the available keys or turn off single-key shortcuts. When those shortcuts are enabled, **?** opens the same list.
 

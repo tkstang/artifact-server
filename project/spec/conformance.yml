@@ -2771,22 +2771,22 @@ requirements:
   # Fork-local requirement (tkstang/artifact-server); not part of upstream.
   - id: THM-001
     kind: behavior
-    behavior: With no stored theme choice, Review and its review frame open in dawn on a light system color scheme and moon on a dark one; a stored choice always wins and every toggle is stored.
+    behavior: With no stored theme choice, Review and its review frame open in dawn on a light system color scheme and moon on a dark one; a stored choice always wins and every toggle is stored. In either theme, the frame paints a white canvas behind whatever an HTML artifact leaves transparent, as its own browser tab would, so a page without a background shows default text on white; an authored opaque background paints over it, an authored dark color scheme gets the browser's dark canvas, and a partly transparent background blends with white.
     owner: web-application
     source: {file: artifact-server-product-spec.html, anchor: system-theme}
     acceptance:
-      behavior: {id: THM-001-B, description: "A first visit on a light scheme opens dawn and on a dark scheme opens moon, with the review frame matching and axe passing; a toggled choice is stored and beats the opposite system scheme after reload."}
+      behavior: {id: THM-001-B, description: "A first visit on a light scheme opens dawn and on a dark scheme opens moon, with the review frame matching and axe passing; a toggled choice is stored and beats the opposite system scheme after reload; in moon and dawn an HTML page with no background paints white behind black default text, while an authored background and an authored dark color scheme stay as authored in moon."}
       failure: {id: THM-001-F, description: "An unrecognized stored value and storage that throws both fall back to the system scheme without page errors, and the toggle still works for the tab."}
     deployments: *all
     status: behavior_verified
-    proof_gap: Local Chromium evidence uses Playwright color-scheme emulation. Review stores the theme it opens with, as upstream did, so a later system change applies only after the stored value is cleared. Team-deployment evidence remains unrecorded.
+    proof_gap: Local Chromium evidence uses Playwright color-scheme emulation. Partly transparent authored backgrounds are not covered by a browser test. Review stores the theme it opens with, as upstream did, so a later system change applies only after the stored value is cleared. Team-deployment evidence remains unrecorded.
     depends_on: [CMT-015]
     evidence:
       - deployment: local
         tests: [THM-001-B, THM-001-F]
         result: pass
         run: project/evidence/thm-001-system-theme-browser.json
-        recorded_at: "2026-12-16T21:50:46.622Z"
+        recorded_at: "2026-12-18T02:09:45.543Z"
 
   - id: CMT-016
     kind: behavior
