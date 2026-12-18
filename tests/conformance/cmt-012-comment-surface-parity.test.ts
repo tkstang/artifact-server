@@ -36,6 +36,7 @@ const commentThreadSchema = z.object({
     displayName: z.string(),
     principalId: z.string(),
     principalKind: z.enum(["human", "service"]),
+    registeredAgent: z.boolean(),
   }).strict(),
   body: z.string(),
   createdAt: z.iso.datetime(),

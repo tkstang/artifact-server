@@ -93,6 +93,15 @@ This fork adds one field to comment anchors (MSP-001). A comment made on a Markd
 
 The lines describe the thread's own `versionId` and `path`, not the current version. Review computes the field from its own render, so the previewed document cannot forge it. The field is absent on comments on HTML or other files, on comments made in Source view or before this addition, on the extra targets of a multi-target comment, and whenever Review cannot identify the block exactly: for example, a text selection whose text occurs more than once in the document. Agents should then fall back to `anchor.originalText` or the selected element.
 
+### Registered-agent authorship on comments
+
+This fork adds one field to the `author` of comment threads and replies (ATG-001). `comment_list`, `comment_get`, `comment_create`, and `comment_reply` return `author.registeredAgent`, and the HTTP comment routes return the same field:
+
+- `true` when the writing principal had a registered agent when the comment was written. Connected or not does not matter, but a registration that has stopped polling for longer than the seven-day retention no longer counts.
+- `false` for every other writer: a service-principal key that never registered an agent, a key that acts for a member, a signed-in person, and every comment written before this addition.
+
+The value is fixed at write time. It does not change when the agent disconnects, when its registration is deleted, or when the key registers an agent later. Review shows an **Agent** tag for `true` and a muted **Via API key** label for other service principals. `resolvedBy` and dispatch senders do not carry the field.
+
 ## Tool groups
 
 | Group | Tools |

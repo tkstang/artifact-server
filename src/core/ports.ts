@@ -252,6 +252,8 @@ export interface ListArtifactActions {
 export interface CreateCommentThread {
   /** Opaque client-owned anchor value, or null for an unanchored thread. */
   readonly anchor: unknown;
+  /** See {@link CreateCommentReply.agentRegistrationSince}. */
+  readonly agentRegistrationSince: string | null;
   readonly artifactId: string;
   readonly author: CommentAuthor;
   readonly body: string;
@@ -319,6 +321,12 @@ export interface DeleteCommentThread {
 
 /** Values used to append one reply to one open comment thread. */
 export interface CreateCommentReply {
+  /**
+   * The stored author is recorded as a registered agent when, inside the same
+   * write, the author's principal holds a registered agent in this
+   * installation last seen at or after this instant. Null records false.
+   */
+  readonly agentRegistrationSince: string | null;
   readonly artifactId: string;
   readonly author: CommentAuthor;
   readonly body: string;

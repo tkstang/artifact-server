@@ -2872,22 +2872,22 @@ requirements:
   # Fork-local requirement (tkstang/artifact-server); not part of upstream.
   - id: ATG-001
     kind: behavior
-    behavior: Review shows a visible, accessible Agent tag beside the author of every comment thread and reply written by a service principal, decided by the recorded principal kind rather than agent presence or the author's name.
+    behavior: Review shows a visible, accessible Agent tag beside the author of every comment thread and reply written by a registered agent, decided by a registered-agent record the server stores when the comment is written, and a muted Via API key label for other service-principal keys; member keys and people get neither, and the record never changes after the agent disconnects or its registration is deleted.
     owner: web-application
     source: {file: artifact-server-product-spec.html, anchor: agent-author-tag}
     acceptance:
-      behavior: {id: ATG-001-B, description: "A service-principal thread and reply show the Agent tag beside the name while a person's reply does not; the name stays the author's text and control names, the tag passes axe in dawn and moon, and at 390 px a long agent name on a thread and on a reply, whose header also holds its actions button, truncates inside its card while the tag stays beside it and in view."}
-      failure: {id: ATG-001-F, description: "A comment written with a key named Agent, issued to a member named Agent Smith, is not tagged, and a service-principal comment is tagged although no agent has ever connected."}
+      behavior: {id: ATG-001-B, description: "A registered agent's thread and reply record registeredAgent and show the Agent tag beside the name, keeping both after the agent disconnects and its registration is deleted; another service key's reply reads Via API key without the tag and a person's reply shows neither; the name stays the author's text and control names, the labels pass axe in dawn and moon, and at 390 px a long agent name on a thread and on a reply, and a long service-key name on a reply, truncate inside their cards while the Agent tag or Via API key label stays beside the name and in view beside the reply's actions button."}
+      failure: {id: ATG-001-F, description: "A comment written with a key named Agent, issued to a member named Agent Smith, gets neither label; a service key whose agent disconnected, or stopped polling past the registration retention, before the write is recorded as not an agent and reads Via API key; registering later never tags earlier comments; and another principal's live agent tags nothing."}
     deployments: *all
     status: behavior_verified
-    proof_gap: Local Chromium evidence proves the tag on thread cards and replies in both themes and at 390 px. Review has no margin notes, and dispatch receipts name the recipient agent rather than a comment author, so neither shows the tag. Team-deployment evidence remains unrecorded.
-    depends_on: [CMT-019]
+    proof_gap: Local Chromium evidence proves the Agent tag on thread cards and replies and the Via API key label on replies, in both themes and at 390 px; no browser test shows Via API key on a top-level thread card, and the conformance suite proves the write-time record on SQLite. Each backend checks the registration inside the comment insert itself; no test forces a disconnect between check and write, because there is no separate check to interleave. The Cloudflare D1 runtime suite proves the record and its column migration locally, but not two isolates racing to add the column. The external-storage runtime suite proves the record and migration 15 on Postgres with Docker, with no ledger evidence file of its own. Review has no margin notes, dispatch receipts name the recipient agent rather than a comment author, and resolver attribution and dispatch senders do not carry the record, so none of them shows a label. Team-deployment evidence remains unrecorded.
+    depends_on: [CMT-019, DSP-001]
     evidence:
       - deployment: local
         tests: [ATG-001-B, ATG-001-F]
         result: pass
         run: project/evidence/atg-001-agent-author-tag-browser.json
-        recorded_at: "2026-12-16T22:53:19.974Z"
+        recorded_at: "2026-12-18T02:24:40.595Z"
 
   - id: CMT-020
     kind: constraint

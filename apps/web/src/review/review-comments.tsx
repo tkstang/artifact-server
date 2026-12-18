@@ -30,7 +30,7 @@ import {useAgentDestination} from "@/components/dispatch/use-agent-destination";
 import {formatTimestamp} from "@/lib/presentation";
 import {reviewAnchorSchema} from "@/review-frame/protocol";
 
-import {AgentAuthorTag} from "./review-author.tsx";
+import {AuthorTag} from "./review-author.tsx";
 import {ReviewReply} from "./review-reply.tsx";
 import {ReviewDraftComposer} from "./review-draft-composer.tsx";
 import {SelectionComposer, selectionExcerpt, type SelectionEditor} from "./review-selection.tsx";
@@ -446,7 +446,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                       {thread.author.displayName.trim().split(/\s+/u).slice(0, 2).map((word) => word[0]).join("").toUpperCase()}
                     </span>
                     <strong title={thread.author.displayName}>{thread.author.displayName}</strong>
-                    <AgentAuthorTag author={thread.author} />
+                    <AuthorTag author={thread.author} />
                     <time dateTime={thread.updatedAt} title={formatTimestamp(thread.updatedAt)}>
                       {updated.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"})}
                     </time>

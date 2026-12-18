@@ -471,10 +471,18 @@ const commentAuthorSchema = z.object({
   principalKind: principalKindSchema,
 });
 
+/**
+ * A thread or reply author. `registeredAgent` was recorded when the comment
+ * was written and never changes, even after the agent disconnects.
+ */
+const commentWriterSchema = commentAuthorSchema.extend({
+  registeredAgent: z.boolean(),
+});
+
 const commentThreadSchema = z.object({
   anchor: commentAnchorSchema,
   artifactId: z.string(),
-  author: commentAuthorSchema,
+  author: commentWriterSchema,
   body: z.string(),
   createdAt: z.string(),
   id: z.string(),
@@ -490,7 +498,7 @@ const commentThreadSchema = z.object({
 });
 
 const commentReplySchema = z.object({
-  author: commentAuthorSchema,
+  author: commentWriterSchema,
   body: z.string(),
   createdAt: z.string(),
   id: z.string(),
@@ -523,6 +531,7 @@ const createdCommentReplySchema = z.object({
 export type CommentAnchor = z.infer<typeof commentAnchorSchema>;
 export type CommentThreadState = z.infer<typeof commentThreadStateSchema>;
 export type CommentAuthor = z.infer<typeof commentAuthorSchema>;
+export type CommentWriter = z.infer<typeof commentWriterSchema>;
 export type CommentThread = z.infer<typeof commentThreadSchema>;
 export type CommentReply = z.infer<typeof commentReplySchema>;
 export type CommentThreadPage = z.infer<typeof commentThreadPageSchema>;

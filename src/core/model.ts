@@ -298,12 +298,22 @@ export interface CommentAuthor {
   readonly principalKind: PrincipalKind;
 }
 
+/**
+ * The attribution copied onto a comment thread or reply when it was written.
+ * `registeredAgent` records whether the writing principal had a registered
+ * agent at that moment; it never changes afterwards, so it survives the agent
+ * disconnecting and its registration being reaped.
+ */
+export interface CommentWriter extends CommentAuthor {
+  readonly registeredAgent: boolean;
+}
+
 /** One root comment on one exact saved version. */
 export interface CommentThreadRecord {
   /** Opaque client-owned anchor JSON, or null when the thread has none. */
   readonly anchor: unknown;
   readonly artifactId: string;
-  readonly author: CommentAuthor;
+  readonly author: CommentWriter;
   readonly body: string;
   readonly createdAt: string;
   readonly id: string;
@@ -321,7 +331,7 @@ export interface CommentThreadRecord {
 
 /** One follow-up inside a comment thread. */
 export interface CommentReplyRecord {
-  readonly author: CommentAuthor;
+  readonly author: CommentWriter;
   readonly body: string;
   readonly createdAt: string;
   readonly id: string;

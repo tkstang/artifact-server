@@ -35,6 +35,7 @@ import {
   isHumanAdministrator,
   hasCapability,
   principalCapabilities,
+  principalKinds,
   type Principal,
 } from "../core/identity.js";
 import {
@@ -69,6 +70,7 @@ import {
   maximumCommentAnchorBytes,
   maximumCommentBodyCharacters,
   maximumCommentPageSize,
+  registeredAgentRetentionMilliseconds,
 } from "../core/publishing-limits.js";
 
 /** Outbound failures surfaced by comment persistence. */
@@ -526,9 +528,11 @@ function makeArtifactCommentService(
         principal: command.principal,
       });
       const versionId = captured?.versionId ?? requestedVersion.version.id;
-      const createdAt = DateTime.formatIso(yield* dependencies.clock.now);
+      const writtenAt = yield* dependencies.clock.now;
+      const createdAt = DateTime.formatIso(writtenAt);
       return yield* dependencies.repository.createThread({
         anchor: command.anchor ?? null,
+        agentRegistrationSince: agentRegistrationSince(command.principal, writtenAt),
         artifactId: artifact.id,
         author: commentAuthor(command.principal),
         body,
@@ -694,8 +698,10 @@ function makeArtifactCommentService(
       );
       const body = yield* requireBody(command.body);
       const idempotencyKey = yield* parseIdempotencyKey(command.idempotencyKey);
-      const createdAt = DateTime.formatIso(yield* dependencies.clock.now);
+      const writtenAt = yield* dependencies.clock.now;
+      const createdAt = DateTime.formatIso(writtenAt);
       return yield* dependencies.repository.createReply({
+        agentRegistrationSince: agentRegistrationSince(command.principal, writtenAt),
         artifactId: artifact.id,
         author: commentAuthor(command.principal),
         body,
@@ -775,6 +781,24 @@ function makeArtifactCommentService(
     updateReply,
     updateThread,
   });
+}
+
+/**
+ * The registered-agent rule for one comment write (ATG-001): the writer is a
+ * registered agent when its principal holds a registration, connected or not,
+ * last seen inside the polling retention. Only a service principal can
+ * register an agent, so any other writer is never one. The repository checks
+ * the registration inside the insert, so a concurrent disconnect or
+ * registration cannot split the check from the write.
+ */
+function agentRegistrationSince(
+  principal: Principal,
+  writtenAt: DateTime.Utc,
+): string | null {
+  if (principal.kind !== principalKinds.service) return null;
+  return DateTime.formatIso(DateTime.subtract(writtenAt, {
+    milliseconds: registeredAgentRetentionMilliseconds,
+  }));
 }
 
 function commentAuthor(principal: Principal): CommentAuthor {
