@@ -633,14 +633,6 @@ export function createApplicationLayer(
           projectId: artifact.projectId,
         }),
       ),
-      principalHasRegisteredAgent: (principalId, now) => commentEffect(
-        "principalHasRegisteredAgent",
-        () => adapters.dispatches.principalHasRegisteredAgent(
-          adapters.installationId,
-          principalId,
-          now,
-        ),
-      ),
       updateReply: (command) => commentEffect(
         "updateCommentReply",
         () => adapters.repository.updateReply(command),

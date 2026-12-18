@@ -3259,7 +3259,8 @@ export function createD1ArtifactRepository(
               resolved_by_display_name, resolved_by_authorized_by_principal_id,
               idempotency_key, created_at, updated_at
             ) VALUES (
-              ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?,
+              ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?,
+              ${registeredAgentAtWrite("?")},
               NULL, NULL, NULL, NULL, NULL, ?, ?, ?
             )
           `).bind(
@@ -3275,7 +3276,9 @@ export function createD1ArtifactRepository(
             command.author.principalKind,
             command.author.displayName,
             command.author.authorizedByPrincipalId,
-            command.author.registeredAgent ? 1 : 0,
+            command.installationId,
+            command.author.principalId,
+            command.agentRegistrationSince,
             command.idempotencyKey,
             command.createdAt,
             command.createdAt,
@@ -3612,7 +3615,8 @@ export function createD1ArtifactRepository(
               author_authorized_by_principal_id, author_registered_agent,
               idempotency_key, created_at, updated_at
             )
-            SELECT ?, t.id, t.project_id, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            SELECT ?, t.id, t.project_id, ?, ?, ?, ?, ?,
+              ${registeredAgentAtWrite("t.installation_id")}, ?, ?, ?
             FROM comment_threads t
             WHERE t.id = ? AND t.project_id = ? AND t.artifact_id = ?
               AND t.state = 'open'
@@ -3623,7 +3627,8 @@ export function createD1ArtifactRepository(
             command.author.principalKind,
             command.author.displayName,
             command.author.authorizedByPrincipalId,
-            command.author.registeredAgent ? 1 : 0,
+            command.author.principalId,
+            command.agentRegistrationSince,
             command.idempotencyKey,
             command.createdAt,
             command.createdAt,
@@ -3841,22 +3846,6 @@ export function createD1ArtifactRepository(
       await database.prepare(
         "DELETE FROM registered_agents WHERE installation_id = ? AND id = ?",
       ).bind(installationScope, agentId).run();
-    },
-    principalHasRegisteredAgent: async (
-      installationScope: string,
-      principalId: string,
-      now: string,
-    ): Promise<boolean> => {
-      const present = await database.prepare(`
-        SELECT 1 AS present FROM registered_agents
-        WHERE installation_id = ? AND principal_id = ? AND last_seen_at >= ?
-        LIMIT 1
-      `).bind(
-        installationScope,
-        principalId,
-        isoBefore(now, registeredAgentRetentionMilliseconds),
-      ).first();
-      return present !== null;
     },
     listAgents: async (
       installationScope: string,
@@ -4328,6 +4317,19 @@ function commentUpdateActionKind(
   return command.state.state === commentThreadStates.resolved
     ? artifactActionKinds.commentResolve
     : artifactActionKinds.commentReopen;
+}
+
+/**
+ * Whether the writing principal holds a registration last seen at or after the
+ * command's `agentRegistrationSince`, evaluated inside the insert itself. It
+ * binds the principal id, then that instant; a null instant matches nothing.
+ */
+function registeredAgentAtWrite(installationIdSql: string): string {
+  return `EXISTS (
+    SELECT 1 FROM registered_agents agent
+    WHERE agent.installation_id = ${installationIdSql}
+      AND agent.principal_id = ? AND agent.last_seen_at >= ?
+  )`;
 }
 
 function commentAuthorFromRow(

@@ -2060,7 +2060,9 @@
                   a registered agent wrote. When a comment or reply is written, the server records
                   whether the writing principal held a registered agent at that moment, connected
                   or not, as long as the registration is still inside its polling retention. The
-                  record never changes afterwards, so the tag stays after the agent disconnects
+                  server checks the registration in the same statement that stores the comment, so
+                  a disconnect cannot fall between the check and the write. The record never
+                  changes afterwards, so the tag stays after the agent disconnects
                   and after its registration is deleted, and registering an agent later does not
                   tag earlier comments.
                 </p>

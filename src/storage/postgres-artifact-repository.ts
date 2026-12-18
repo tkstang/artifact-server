@@ -2473,7 +2473,12 @@ export class PostgresArtifactRepository implements
           ${command.author.principalId}, ${command.author.principalKind},
           ${command.author.displayName},
           ${command.author.authorizedByPrincipalId},
-          ${command.author.registeredAgent},
+          EXISTS (
+            SELECT 1 FROM registered_agents agent
+            WHERE agent.installation_id = ${installationId}
+              AND agent.principal_id = ${command.author.principalId}
+              AND agent.last_seen_at >= ${command.agentRegistrationSince}::text
+          ),
           NULL, NULL, NULL, NULL, NULL,
           ${command.idempotencyKey}, ${command.createdAt}, ${command.createdAt}
         )`;
@@ -2794,7 +2799,13 @@ export class PostgresArtifactRepository implements
             idempotency_key, created_at, updated_at
           )
           SELECT thread.installation_id, thread.project_id, $2::text, thread.id,
-            $3::text, $4::text, $5::text, $6::text, $7::text, $13::boolean,
+            $3::text, $4::text, $5::text, $6::text, $7::text,
+            EXISTS (
+              SELECT 1 FROM registered_agents agent
+              WHERE agent.installation_id = thread.installation_id
+                AND agent.principal_id = $4::text
+                AND agent.last_seen_at >= $13::text
+            ),
             $8::text, $9::text, $9::text
           FROM comment_threads thread
           WHERE thread.installation_id = $1 AND thread.id = $10
@@ -2814,7 +2825,7 @@ export class PostgresArtifactRepository implements
             command.threadId,
             command.projectId,
             command.artifactId,
-            command.author.registeredAgent,
+            command.agentRegistrationSince,
           ],
         );
         const thread = yield* this.#readThreadRowOrNull(
@@ -3002,24 +3013,6 @@ export class PostgresArtifactRepository implements
       const sql = yield* SqlClient;
       yield* sql`DELETE FROM registered_agents
         WHERE installation_id = ${installationId} AND id = ${agentId}`;
-    }));
-  }
-
-  async principalHasRegisteredAgent(
-    installationId: string,
-    principalId: string,
-    now: string,
-  ): Promise<boolean> {
-    this.#assertInstallationScope(installationId);
-    const retainedSince = isoBefore(now, registeredAgentRetentionMilliseconds);
-    return this.#database.run(Effect.gen(function*() {
-      const sql = yield* SqlClient;
-      const rows = yield* sql`SELECT 1 AS present FROM registered_agents
-        WHERE installation_id = ${installationId}
-          AND principal_id = ${principalId}
-          AND last_seen_at >= ${retainedSince}
-        LIMIT 1`;
-      return rows.length > 0;
     }));
   }
 

@@ -421,7 +421,6 @@ export class ArtifactRepositoryFailure extends Schema.TaggedError<ArtifactReposi
       "markAgentDispatchFailed",
       "markStagedFileUploaded",
       "observeAgentDispatchAddressed",
-      "principalHasRegisteredAgent",
       "recordAgentActivity",
       "registerAgent",
       "removeExpiredStagedUpload",

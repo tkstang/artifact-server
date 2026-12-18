@@ -79,7 +79,7 @@ export interface CommentAuthor {
 }
 ```
 
-Fork addition (ATG-001): a thread's and a reply's `author` also carries `registeredAgent: boolean`, true when the writing principal held a registered agent row, connected or not and inside its polling retention, at the moment of writing. It is stored with the comment, never recomputed, and false for rows that predate the column. `resolvedBy` and dispatch senders keep the plain `CommentAuthor` shape.
+Fork addition (ATG-001): a thread's and a reply's `author` also carries `registeredAgent: boolean`, true when the writing principal held a registered agent row, connected or not and inside its polling retention, at the moment of writing. Each backend evaluates the registration inside the comment's own insert, so a concurrent disconnect cannot fall between the check and the write. It is stored with the comment, never recomputed, and false for rows that predate the column. `resolvedBy` and dispatch senders keep the plain `CommentAuthor` shape.
 
 Invariants the repository enforces in one transaction:
 

@@ -53,7 +53,6 @@ import {
   type CommentThreadPage,
   type CommentThreadRecord,
   type CommentThreadState,
-  type CommentWriter,
   type PageCursor,
 } from "../core/model.js";
 import type {
@@ -71,6 +70,7 @@ import {
   maximumCommentAnchorBytes,
   maximumCommentBodyCharacters,
   maximumCommentPageSize,
+  registeredAgentRetentionMilliseconds,
 } from "../core/publishing-limits.js";
 
 /** Outbound failures surfaced by comment persistence. */
@@ -194,11 +194,6 @@ export interface ArtifactCommentRepository {
     artifact: VisibleArtifact,
     command: Omit<ListCommentThreads, "artifactId" | "projectId">,
   ) => Effect.Effect<CommentThreadPage, CommentRepositoryFailure>;
-  /** Whether the principal holds a registered agent at `now`, connected or not. */
-  readonly principalHasRegisteredAgent: (
-    principalId: string,
-    now: string,
-  ) => Effect.Effect<boolean, CommentRepositoryFailure>;
   readonly updateReply: (
     command: UpdateCommentReply,
   ) => Effect.Effect<CommentReplyRecord, CommentRepositoryFailure>;
@@ -504,26 +499,6 @@ function makeArtifactCommentService(
     });
   });
 
-  /**
-   * Attribute one comment write, recording whether its principal holds a
-   * registered agent at the moment of writing (ATG-001). Only a service
-   * principal can register an agent, so a person's write needs no lookup.
-   */
-  const commentWriter = Effect.fn("ArtifactCommentService.commentWriter")(
-    function*(
-      principal: Principal,
-      writtenAt: string,
-    ): Effect.fn.Return<CommentWriter, CommentRepositoryFailure> {
-      const registeredAgent = principal.kind === principalKinds.service
-        ? yield* dependencies.repository.principalHasRegisteredAgent(
-          principal.id,
-          writtenAt,
-        )
-        : false;
-      return {...commentAuthor(principal), registeredAgent};
-    },
-  );
-
   const createThread = Effect.fn("ArtifactCommentService.createThread")(
     function*(command: CreateCommentThreadCommand) {
       const project = yield* resolveProjectForWrite(
@@ -553,11 +528,13 @@ function makeArtifactCommentService(
         principal: command.principal,
       });
       const versionId = captured?.versionId ?? requestedVersion.version.id;
-      const createdAt = DateTime.formatIso(yield* dependencies.clock.now);
+      const writtenAt = yield* dependencies.clock.now;
+      const createdAt = DateTime.formatIso(writtenAt);
       return yield* dependencies.repository.createThread({
         anchor: command.anchor ?? null,
+        agentRegistrationSince: agentRegistrationSince(command.principal, writtenAt),
         artifactId: artifact.id,
-        author: yield* commentWriter(command.principal, createdAt),
+        author: commentAuthor(command.principal),
         body,
         createdAt,
         id: dependencies.ids.commentThreadId(),
@@ -721,10 +698,12 @@ function makeArtifactCommentService(
       );
       const body = yield* requireBody(command.body);
       const idempotencyKey = yield* parseIdempotencyKey(command.idempotencyKey);
-      const createdAt = DateTime.formatIso(yield* dependencies.clock.now);
+      const writtenAt = yield* dependencies.clock.now;
+      const createdAt = DateTime.formatIso(writtenAt);
       return yield* dependencies.repository.createReply({
+        agentRegistrationSince: agentRegistrationSince(command.principal, writtenAt),
         artifactId: artifact.id,
-        author: yield* commentWriter(command.principal, createdAt),
+        author: commentAuthor(command.principal),
         body,
         createdAt,
         id: dependencies.ids.commentReplyId(),
@@ -802,6 +781,24 @@ function makeArtifactCommentService(
     updateReply,
     updateThread,
   });
+}
+
+/**
+ * The registered-agent rule for one comment write (ATG-001): the writer is a
+ * registered agent when its principal holds a registration, connected or not,
+ * last seen inside the polling retention. Only a service principal can
+ * register an agent, so any other writer is never one. The repository checks
+ * the registration inside the insert, so a concurrent disconnect or
+ * registration cannot split the check from the write.
+ */
+function agentRegistrationSince(
+  principal: Principal,
+  writtenAt: DateTime.Utc,
+): string | null {
+  if (principal.kind !== principalKinds.service) return null;
+  return DateTime.formatIso(DateTime.subtract(writtenAt, {
+    milliseconds: registeredAgentRetentionMilliseconds,
+  }));
 }
 
 function commentAuthor(principal: Principal): CommentAuthor {
