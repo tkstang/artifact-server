@@ -214,3 +214,101 @@ test("CMT-015-B CMT-016-B: a phone starts in the list for a project and on the e
     await stopBrowserFixture(fixture);
   }
 });
+
+test("CMT-015-B CMT-015-F: an empty project offers its publish command and keeps the inspector closed until a refresh finds the first artifact", async ({browser}) => {
+  const fixture = await startBrowserFixture(browser);
+  const {context, page, server} = fixture;
+  try {
+    const command = "artifactserver publish report.html --project prj_default";
+    const inspector = page.getByRole("tablist", {name: "Artifact inspector"});
+    const rail = page.getByRole("complementary", {name: "Artifact catalog"});
+    const empty = rail.locator(".as-catalog-empty--project");
+    const copy = empty.getByRole("button", {name: "Copy publish command"});
+    const selected = (): Promise<string> => page.evaluate(() => window.getSelection()?.toString() ?? "");
+
+    // A phone shows the list; widening it must not bring back the docked inspector.
+    await page.setViewportSize({width: 390, height: 760});
+    await page.goto(`${server.baseUrl}/review?project=prj_default`);
+    await expect(empty.getByText("No artifacts yet")).toBeVisible();
+    const backdrop = page.locator(".as-drawer-backdrop");
+    await expect(backdrop).toHaveCount(1);
+    await page.setViewportSize({width: 1440, height: 900});
+    // The docked layout has taken over once the drawer backdrop is gone.
+    await expect(backdrop).toHaveCount(0);
+    await expect(inspector).toHaveCount(0);
+    await expect(empty.locator("code")).toHaveText(command);
+    await expect(empty.getByRole("link", {name: "Settings → MCP"})).toHaveAttribute("href", "/review/settings/mcp");
+    await expect(page.getByText("Nothing is published here yet.", {exact: false})).toBeVisible();
+
+    // A rejected write selects the command and says so.
+    await context.grantPermissions([], {origin: server.baseUrl});
+    await copy.click();
+    await expect(empty.getByRole("alert")).toHaveText("Clipboard unavailable. Copy the selected text manually.");
+    expect(await selected()).toBe(command);
+
+    // The canvas button moves keyboard focus into the catalog it opens.
+    await rail.getByRole("button", {name: "Collapse artifact catalog"}).click();
+    const open = page.getByRole("button", {name: "Open the catalog to publish the first one."});
+    await open.focus();
+    await page.keyboard.press("Enter");
+    await expect(copy).toBeFocused();
+
+    // The inspector can still be opened and closed by hand while the project is empty.
+    await page.getByRole("button", {name: "Open inspector"}).click();
+    await expect(inspector).toBeVisible();
+    await page.getByRole("button", {name: "Close inspector"}).click();
+    await expect(inspector).toHaveCount(0);
+
+    // A refresh that still finds nothing never opens the inspector, even while it runs.
+    await page.route(/\/api\/v1\/artifacts\?/u, async (route) => {
+      await new Promise((resolve) => { setTimeout(resolve, 400); });
+      await route.continue();
+    });
+    await page.evaluate(() => {
+      new MutationObserver(() => {
+        if (document.querySelector('[aria-label="Artifact inspector"]') !== null) {
+          document.documentElement.dataset["inspectorSeen"] = "true";
+        }
+      }).observe(document.body, {childList: true, subtree: true});
+    });
+    const refresh = rail.getByRole("button", {name: /Refresh artifacts/u});
+    const listed = page.waitForResponse(/\/api\/v1\/artifacts\?/u);
+    await refresh.click();
+    await listed;
+    await expect(refresh).toHaveAttribute("aria-busy", "false");
+    await expect(empty.getByText("No artifacts yet")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.dataset["inspectorSeen"] ?? "never")).toBe("never");
+    await expect(inspector).toHaveCount(0);
+
+    // The first publication reopens it on the next refresh.
+    await publishNew(server, fixture.installation, {
+      accessSetting: "account_required", content: "<h1>First</h1>", idempotencyKey: "empty-catalog-first", name: "First",
+    });
+    await refresh.click();
+    await expect(rail.getByRole("button", {name: /First/u})).toBeVisible();
+    await expect(inspector).toBeVisible();
+    await expect(empty).toHaveCount(0);
+  } finally {
+    await stopBrowserFixture(fixture);
+  }
+});
+
+test("CMT-015-F: without a clipboard API the publish command is selected for copying by hand", async ({browser}) => {
+  const fixture = await startBrowserFixture(browser);
+  const {page, server} = fixture;
+  try {
+    await page.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, "clipboard", {configurable: true, get: () => undefined});
+    });
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.goto(`${server.baseUrl}/review?project=prj_default`);
+    expect(await page.evaluate(() => "clipboard" in navigator && navigator.clipboard !== undefined)).toBe(false);
+    const empty = page.locator(".as-catalog-empty--project");
+    await empty.getByRole("button", {name: "Copy publish command"}).click();
+    await expect(empty.getByRole("alert")).toHaveText("Clipboard unavailable. Copy the selected text manually.");
+    expect(await page.evaluate(() => window.getSelection()?.toString() ?? ""))
+      .toBe("artifactserver publish report.html --project prj_default");
+  } finally {
+    await stopBrowserFixture(fixture);
+  }
+});

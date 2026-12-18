@@ -254,6 +254,12 @@ test("CMT-017-B CMT-017-F: keyboard focus stays in Share until the user closes i
     expect((await page.request.get(body.links.artifact)).status()).toBe(401);
 
     await trigger.press("Enter");
+    // Reopening starts with the secondary links collapsed and out of the tab order.
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await expect(share.getByRole("textbox", {name: "latest link"})).toBeHidden();
+    await more.focus();
+    await page.keyboard.press("Tab");
+    await expect(close).toBeFocused();
     await close.press("Enter");
     await expect(share).toHaveCount(0);
     await expect(trigger).toBeFocused();
