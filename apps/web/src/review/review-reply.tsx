@@ -8,6 +8,7 @@ import type {CommentReply} from "@/api/client";
 import {CommentComposer} from "@/components/comments/comment-composer";
 import {maximumCommentBodyCharacters} from "@/components/comments/comment-limits";
 import {formatTimestamp} from "@/lib/presentation";
+import {CommentAvatar} from "./october/comment-avatar.tsx";
 import {AgentAuthorTag} from "./review-author.tsx";
 
 export function ReviewReply({
@@ -64,6 +65,7 @@ export function ReviewReply({
   return (
     <li>
       <header>
+        <CommentAvatar displayName={author} />
         <strong title={author}>{author}</strong>
         <AgentAuthorTag author={reply.author} />
         <time dateTime={reply.updatedAt} title={formatTimestamp(reply.updatedAt)}>

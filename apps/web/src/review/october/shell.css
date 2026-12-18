@@ -274,12 +274,22 @@
   font-size: 0.8125rem;
 }
 
-/* Focus bar: one floating surface of quiet ghost buttons. */
-.as-focus-controls {
-  border-radius: var(--as-radius-lg);
-  box-shadow: var(--as-shadow-2), 0 0 0 1px var(--as-border);
-  gap: 0.125rem;
-  padding: 0.25rem;
+/* Focus bar: one floating surface of quiet ghost buttons. Below 68rem
+   upstream docks it as a full-width bar with 44px touch targets; keep that. */
+@media (min-width: 68.001rem) {
+  .as-focus-controls {
+    border-radius: var(--as-radius-lg);
+    box-shadow: var(--as-shadow-2), 0 0 0 1px var(--as-border);
+    gap: 0.125rem;
+    padding: 0.25rem;
+  }
+}
+
+@media (min-width: 68.001rem) and (pointer: fine) {
+  .as-focus-controls .as-focus-controls__button,
+  .as-focus-controls .as-focus-controls__more {
+    min-height: 2rem;
+  }
 }
 
 .as-focus-controls .as-focus-controls__button,
@@ -289,7 +299,6 @@
   color: var(--as-subtle);
   font-size: 0.8125rem;
   font-weight: 500;
-  min-height: 2rem;
 }
 
 .as-focus-controls .as-focus-controls__share {
@@ -371,4 +380,15 @@
 
 .as-preview-footer {
   padding-inline: 0.5rem;
+}
+
+/* Touch: the compact October sizes above apply to fine pointers only. A
+   coarse pointer keeps upstream's 44px targets. */
+@media (pointer: coarse) {
+  .as-version-switch,
+  .as-tab,
+  .as-history-view > button,
+  .as-focus-options__menu > * {
+    min-height: 44px;
+  }
 }

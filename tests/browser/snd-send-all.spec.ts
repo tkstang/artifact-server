@@ -194,7 +194,7 @@ test.describe("Review send-all", () => {
         hasText: queuedThread.body,
       });
       await queuedCard.getByRole("button", {name: "Cancel send"}).click();
-      await page.getByRole("combobox", {name: "Comment filter"}).selectOption("open");
+      await page.getByRole("group", {name: "Comment filter"}).getByRole("button", {name: /^Open \(/u}).click();
       await expect(page.locator(".as-comment-card")).toHaveCount(1);
       await expect(page.getByText(queuedThread.body)).toBeVisible();
       await expect(page.getByRole("button", {
@@ -424,7 +424,8 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
     url.searchParams.delete("view");
     await page.clock.install();
     await page.goto(url.href);
-    const filter = page.getByRole("combobox", {name: "Comment filter"});
+    const filter = page.getByRole("group", {name: "Comment filter"});
+    const view = (name: string) => filter.getByRole("button", {name: new RegExp(`^${name} \\(`, "u")});
     const card = page.getByRole("article").filter({hasText: item.body});
     const heading = page.getByRole("article").filter({hasText: other.body});
     const cancel = card.getByRole("button", {name: "Cancel send"});
@@ -440,26 +441,20 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
     await page.mouse.move(0, 0);
     await page.clock.fastForward(9_000);
     await expect(undo).toBeFocused();
-    await filter.focus();
+    await view("Open").focus();
     await page.clock.fastForward(9_000);
     await expect(undo).toHaveCount(0);
-    await expect(filter.locator("option")).toHaveText(["Open (0)", "All unsent (1)", "Resolved (1)", "Sent (1)"]);
-    await filter.press("a");
-    await expect(filter).toHaveValue("all");
+    await expect(filter.getByRole("button")).toHaveText(["Open (0)", "All unsent (1)", "Resolved (1)", "Sent (1)"]);
+    await view("All unsent").press("Enter");
+    await expect(view("All unsent")).toHaveAttribute("aria-pressed", "true");
     await expect(heading).toBeVisible();
     await expect(card).toHaveCount(0);
-    // These are separate native searches. Rapid presses form one prefix
-    // in WebKit and Firefox, independent of the page's simulated clock.
-    const nativeSearchInterval = 1_200;
-    await filter.press("Tab");
-    await page.waitForTimeout(nativeSearchInterval);
-    await filter.press("r");
-    await expect(filter).toHaveValue("resolved");
+    await view("Resolved").press("Enter");
+    await expect(view("Resolved")).toHaveAttribute("aria-pressed", "true");
     await heading.getByRole("button", {name: "Reopen"}).click();
-    await expect(filter.locator("option")).toHaveText(["Open (1)", "All unsent (1)", "Resolved (0)", "Sent (1)"]);
-    await page.waitForTimeout(nativeSearchInterval);
-    await filter.press("s");
-    await expect(filter).toHaveValue("sent");
+    await expect(filter.getByRole("button")).toHaveText(["Open (1)", "All unsent (1)", "Resolved (0)", "Sent (1)"]);
+    await view("Sent").press("Enter");
+    await expect(view("Sent")).toHaveAttribute("aria-pressed", "true");
     await expect(card.getByText("Queued", {exact: true})).toBeVisible();
     const pending = await claim();
     await page.getByRole("button", {name: "Reload"}).click();

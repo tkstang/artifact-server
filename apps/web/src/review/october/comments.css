@@ -1,0 +1,397 @@
+/* October comments: a conversation, not a log. Send all stays the one primary. */
+
+.as-comments {
+  background: var(--as-surface);
+}
+
+/* Agents: one quiet line beside their presence avatars (PRS-006). */
+.as-comments__agents {
+  color: var(--as-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 0.75rem 1rem 0.25rem;
+}
+
+.as-comments__send-all {
+  border-bottom: 0;
+  padding: 0.5rem 1rem 0.5rem;
+}
+
+/* A split send control is one control: two segments, one height, square
+   inner corners. */
+.as-comments__send-all .as-send-to-agent__primary {
+  border-radius: var(--as-radius) 0 0 var(--as-radius);
+}
+
+.as-comments__send-all .as-send-to-agent__menu {
+  border-radius: 0 var(--as-radius) var(--as-radius) 0;
+}
+
+/* Filters: visible segments with their counts. */
+.as-comments__tools {
+  min-height: 0;
+  padding: 0.25rem 0.75rem 0.75rem;
+}
+
+.as-comment-segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem;
+}
+
+.as-comment-segment {
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  color: var(--as-subtle);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  min-height: 1.85rem;
+  padding: 0.2rem 0.45rem;
+  white-space: nowrap;
+}
+
+.as-comment-segment:hover {
+  background: var(--as-hover);
+  color: var(--as-text);
+}
+
+.as-comment-segment[aria-pressed="true"] {
+  background: var(--as-selected);
+  color: var(--as-text);
+  font-weight: 600;
+}
+
+.as-comments__connect {
+  color: var(--as-iris);
+  font-weight: 500;
+}
+
+/* The whole-document composer sits near the top: a label and a resting
+   field that opens on use. */
+.as-comments [data-new-thread-composer] {
+  background: transparent;
+  border-bottom: 1px solid var(--as-border);
+  border-top: 1px solid var(--as-border);
+  max-height: 60%;
+  padding: 0.75rem 1rem;
+}
+
+.as-comments__start {
+  align-items: center;
+  background: transparent;
+  border-radius: 0;
+  color: var(--as-text);
+  cursor: text;
+  display: grid;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  gap: 0.45rem 0.5rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 0;
+  padding: 0;
+}
+
+.as-comments__start > svg {
+  display: none;
+}
+
+.as-comments__start kbd {
+  background: var(--as-surface-raised);
+  border-color: var(--as-border);
+  color: var(--as-subtle);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.as-comments__start-field {
+  background: var(--as-surface);
+  border: 1px solid var(--as-border-strong);
+  border-radius: var(--as-radius);
+  color: var(--as-subtle);
+  font-size: 0.875rem;
+  font-weight: 400;
+  grid-column: 1 / -1;
+  min-height: 2.5rem;
+  overflow: hidden;
+  padding: 0.55rem 0.7rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.as-comments__start:hover .as-comments__start-field {
+  border-color: var(--as-iris);
+}
+
+.as-comment-composer__label {
+  font-size: 0.8125rem;
+}
+
+.as-comments .as-comment-composer__input {
+  background: var(--as-surface);
+  border-color: var(--as-border-strong);
+  font-size: 0.875rem;
+}
+
+.as-comments .as-comment-composer__input:focus-visible {
+  box-shadow: 0 0 0 2px var(--as-iris-soft);
+}
+
+/* Cards: soft, rounded, separate. */
+.as-comment-list {
+  gap: 0.75rem;
+  padding: 0.75rem 1rem 1.25rem;
+}
+
+.as-comment-card {
+  background: var(--as-surface);
+  border-radius: var(--as-radius-lg);
+  box-shadow: 0 0 0 1px var(--as-border), var(--as-shadow-1);
+  padding: 0.75rem 0.875rem 0.5rem;
+  /* Cards are always the surface colour, so only the selection ring moves.
+     A background transition would fade cards between themes. */
+  transition: box-shadow 140ms ease;
+}
+
+/* The selected thread wears the comment accent, matching its highlight. */
+.as-comment-card[data-selected="true"] {
+  background: var(--as-surface);
+  box-shadow:
+    0 0 0 1px var(--as-annotation),
+    0 0 0 4px var(--as-annotation-wash),
+    var(--as-shadow-2);
+}
+
+.as-comment-card > header {
+  gap: 0.5rem;
+  min-height: 1.5rem;
+}
+
+.as-comment-card > header strong {
+  font-size: 0.875rem;
+}
+
+.as-comment-card > header time {
+  color: var(--as-muted);
+}
+
+.as-comment-card > header span[data-state="resolved"] {
+  background: var(--as-surface-raised);
+  border-radius: 999px;
+  color: var(--as-subtle);
+  font-weight: 500;
+  padding: 0.1rem 0.5rem;
+}
+
+/* Author: initials avatar in the person's own colour. */
+.as-comment-initials {
+  flex: 0 0 auto;
+  font-size: 0.6875rem;
+  height: 1.5rem;
+  line-height: 1;
+  width: 1.5rem;
+}
+
+/* The passage an anchored comment is about, behind a bar in the comment
+   colour; the number matches its margin note in the document. */
+.as-comment-quote {
+  align-items: flex-start;
+  border-left: 3px solid var(--as-annotation);
+  border-radius: 0;
+  color: var(--as-subtle);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  margin: 0.35rem 0 0.25rem;
+  min-height: 0;
+  padding: 0.1rem 0 0.1rem 0.6rem;
+}
+
+.as-comment-quote:hover:not(:disabled) {
+  color: var(--as-text);
+}
+
+.as-comment-quote:disabled {
+  border-left-color: var(--as-border-strong);
+}
+
+.as-comment-pin {
+  background: var(--as-annotation-marker);
+  font-size: 0.6875rem;
+  min-height: 1.15rem;
+  min-width: 1.15rem;
+  padding: 0 0.3rem;
+}
+
+.as-comment-card__body > p {
+  font-size: 0.875rem;
+  line-height: 1.55;
+  margin: 0.2rem 0 0.35rem;
+}
+
+.as-comment-card__body > footer {
+  font-size: 0.75rem;
+}
+
+.as-comment-card__meta,
+.as-comment-card__meta code {
+  color: var(--as-muted);
+}
+
+/* Where the comment stands with an agent: "Pi replied — check it and resolve". */
+.as-comment-card__body > p.as-comment-card__state {
+  align-items: center;
+  color: var(--as-iris);
+  display: flex;
+  font-size: 0.75rem;
+  font-weight: 500;
+  gap: 0.35rem;
+  margin: 0 0 0.35rem;
+  white-space: normal;
+}
+
+.as-comment-card__state::before {
+  background: currentColor;
+  border-radius: 999px;
+  content: "";
+  flex: 0 0 auto;
+  height: 0.4rem;
+  width: 0.4rem;
+}
+
+/* Actions: quiet text buttons; per-card send is a text action, leaving Send
+   all the panel's one filled button. */
+.as-comment-card__actions {
+  justify-content: flex-start;
+  gap: 0.15rem;
+  margin-left: -0.45rem;
+}
+
+.as-comment-card .as-button,
+.as-comment-reply-trigger {
+  border-color: transparent;
+  color: var(--as-subtle);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  min-height: 1.85rem;
+  padding: 0.2rem 0.45rem;
+}
+
+.as-comment-card .as-button:hover,
+.as-comment-reply-trigger:hover {
+  background: var(--as-hover);
+  border-color: transparent;
+  color: var(--as-text);
+}
+
+.as-comment-card__actions [data-slot="button"] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--as-subtle);
+}
+
+.as-comment-card__actions [data-slot="button"]:hover:not(:disabled) {
+  background: var(--as-hover);
+  color: var(--as-text);
+}
+
+.as-comment-card__actions .as-send-to-agent__menu {
+  background: transparent;
+  border-color: transparent;
+  color: var(--as-subtle);
+}
+
+/* Replies: under a hairline, with the same author treatment. */
+.as-comment-card__conversation {
+  border-left: 0;
+  border-top: 1px solid var(--as-border);
+  margin: 0.5rem -0.875rem 0;
+  padding: 0.6rem 0.875rem 0.25rem;
+}
+
+.as-comment-card__conversation-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.as-comment-replies {
+  gap: 0.75rem;
+}
+
+.as-comment-replies header strong {
+  flex: 0 1 auto;
+}
+
+.as-comment-replies header time {
+  margin-left: auto;
+}
+
+.as-comment-replies p {
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.as-comment-reply-composer[data-expanded="true"] {
+  border-top: 1px solid var(--as-border);
+}
+
+/* Notices and the resolve acknowledgement. */
+.as-resolution {
+  background: var(--as-surface-raised);
+  border-radius: var(--as-radius-lg);
+  color: var(--as-subtle);
+  font-size: 0.8125rem;
+  margin: 0 1rem 0.5rem;
+}
+
+.as-comments__error {
+  background: var(--as-love-soft);
+  border: 0;
+  border-radius: var(--as-radius);
+  color: var(--as-text);
+  font-size: 0.8125rem;
+  margin: 0.25rem 1rem 0.5rem;
+  padding: 0.625rem 0.75rem;
+}
+
+.as-comments__read-only {
+  border-bottom: 0;
+  font-size: 0.8125rem;
+  padding: 0.5rem 1rem;
+}
+
+.as-comments__conversation > .as-inspector-empty {
+  color: var(--as-subtle);
+  font-size: 0.8125rem;
+  padding: 1rem;
+}
+
+.as-reply-actions [role="menu"] {
+  background: var(--as-surface);
+  border-color: var(--as-border);
+  border-radius: var(--as-radius-lg);
+  box-shadow: var(--as-shadow-3);
+}
+
+.as-reply-actions [data-highlighted] {
+  background: var(--as-hover);
+}
+
+/* Touch: segments and card actions keep upstream's 44px targets. */
+@media (any-pointer: coarse) {
+  .as-comment-segment,
+  .as-comment-card .as-button,
+  .as-comment-reply-trigger {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .as-comment-segments {
+    gap: 0.25rem;
+  }
+}

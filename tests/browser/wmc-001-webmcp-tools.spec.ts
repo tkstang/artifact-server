@@ -135,7 +135,7 @@ test.describe("WMC-001 WebMCP review tools", () => {
       expect(resolved.thread.state).toBe("resolved");
       expect(resolved.counts).toEqual({open: 1, resolved: 1});
       await expect(firstCard).toHaveCount(0);
-      await page.getByRole("combobox", {name: "Comment filter"}).selectOption("resolved");
+      await page.getByRole("group", {name: "Comment filter"}).getByRole("button", {name: /^Resolved \(/u}).click();
       await expect(firstCard.locator("[data-state=\"resolved\"]")).toBeVisible();
       await expect(firstCard.getByRole("button", {name: "Reopen"})).toBeVisible();
       const stored = await listThreadsOverApi(fixture, artifactId);
@@ -154,7 +154,7 @@ test.describe("WMC-001 WebMCP review tools", () => {
       expect(reopened.thread.state).toBe("open");
       expect(reopened.counts).toEqual({open: 2, resolved: 0});
       await expect(firstCard).toHaveCount(0);
-      await page.getByRole("combobox", {name: "Comment filter"}).selectOption("open");
+      await page.getByRole("group", {name: "Comment filter"}).getByRole("button", {name: /^Open \(/u}).click();
       await expect(firstCard.locator("[data-state=\"open\"]")).toBeVisible();
 
       // A new comment through the tool lands in the UI list like any other.

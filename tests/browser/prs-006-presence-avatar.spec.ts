@@ -129,7 +129,7 @@ test.describe("PRS-006 presence avatar", () => {
       await expect(sendButton).toHaveCSS("text-transform", "none");
       expect(await sendButton.evaluate((element) => element.getBoundingClientRect().height))
         .toBeLessThanOrEqual(32);
-      expect(await page.getByRole("combobox", {name: "Comment filter"}).evaluate((element) =>
+      expect(await page.getByRole("group", {name: "Comment filter"}).getByRole("button").first().evaluate((element) =>
         element.getBoundingClientRect().height
       )).toBeLessThanOrEqual(32);
       const idleRing = sendButton.locator("[data-presence-ring=\"idle\"]");
@@ -307,16 +307,17 @@ test("PRS-006-B PRS-006-F: a touch or keyboard user can inspect presence and clo
     await expect(panel).toBeHidden();
     await expect(avatar).toBeFocused();
 
-    // Start keyboard navigation on the preceding control. A touch can
-    // focus a button without moving WebKit's sequential navigation position.
-    const filter = page.getByRole("combobox", {name: "Comment filter"});
-    await filter.press("Tab");
+    // Start keyboard navigation on the adjacent control (the first comment
+    // filter follows the agents line). A touch can focus a button without
+    // moving WebKit's sequential navigation position.
+    const filter = page.getByRole("group", {name: "Comment filter"}).getByRole("button").first();
+    await filter.press("Shift+Tab");
     await expect(avatar).toBeFocused();
     await expect(panel).toBeVisible();
-    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
     await expect(filter).toBeFocused();
     await expect(panel).toBeHidden();
-    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
     await expect(avatar).toBeFocused();
     await expect(panel).toBeVisible();
     await page.keyboard.press("Escape");

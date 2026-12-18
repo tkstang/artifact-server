@@ -215,7 +215,7 @@ test("CMT-003-B CMT-003-F: coincident notes share one margin control and open th
     await page.keyboard.press("Escape");
     await page.setViewportSize({width: 1280, height: 720});
     await page.getByRole("button", {name: "Open inspector"}).click();
-    await page.getByRole("combobox", {name: "Comment filter"}).selectOption("resolved");
+    await page.getByRole("group", {name: "Comment filter"}).getByRole("button", {name: /^Resolved \(/u}).click();
     await second.getByRole("button", {name: "Reopen"}).click();
     await expect(marker).toBeVisible();
     await page.getByRole("button", {name: "Interact mode"}).click();

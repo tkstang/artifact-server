@@ -343,11 +343,11 @@ test("CMT-001-B DRF-001-B ART-010-B: posting and resolving obey the viewed versi
     await page.getByRole("button", {name: /^Version 2/u}).click();
     await page.getByRole("tab", {name: "Comments 2"}).click();
     await page.getByRole("article").filter({hasText: "Check the total"}).getByRole("button", {name: "Resolve"}).click();
-    const filter = page.getByRole("combobox", {name: "Comment filter"});
-    await expect(filter.locator("option")).toHaveText(["Open (1)", "All unsent (2)", "Resolved (1)", "Sent (0)"]);
-    await filter.selectOption("resolved");
+    const filter = page.getByRole("group", {name: "Comment filter"});
+    await expect(filter.getByRole("button")).toHaveText(["Open (1)", "All unsent (2)", "Resolved (1)", "Sent (0)"]);
+    await filter.getByRole("button", {name: /^Resolved \(/u}).click();
     await page.getByRole("button", {name: "Reopen"}).click();
-    await filter.selectOption("open");
+    await filter.getByRole("button", {name: /^Open \(/u}).click();
     await expect(page.getByRole("article")).toHaveCount(2);
     await expect(rail).toHaveAccessibleName(/2 comments across versions/u);
     await page.reload();
