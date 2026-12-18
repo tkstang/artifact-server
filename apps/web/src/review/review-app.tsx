@@ -1366,6 +1366,18 @@ function ArtifactReview({
                   inert={focusControlsCollapsed}
                   role="toolbar"
                 >
+                  <span className="as-focus-controls__identity">
+                    <strong title={details?.artifact.name}>{details?.artifact.name ?? selectedItem?.artifact.name}</strong>
+                    {selectedVersion !== null && details !== null ? (
+                      <span
+                        className="as-focus-controls__version"
+                        data-past={selectedVersionId !== details.artifact.currentVersionId}
+                      >
+                        v{selectedVersion.version.number}
+                        {selectedVersionId === details.artifact.currentVersionId ? null : " · Past"}
+                      </span>
+                    ) : null}
+                  </span>
                   {pageMode}
                   {canToggleMode ? (
                     <button

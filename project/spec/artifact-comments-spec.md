@@ -304,6 +304,9 @@ sharing, and focus controls. The artifact is the only open surface by default.
 Comments and version navigation open deliberately, dock beside the artifact on
 wide screens, and overlay it on narrow screens. Focus mode removes both the bar
 and side surfaces while keeping an explicit visible control that restores them.
+Its compact floating toolbar still names the artifact and exact version, marked
+as past when a newer version exists. On a phone the name takes one truncated line
+above the controls and gives way to the comments sheet while that sheet is open.
 The state is URL-backed as `view=focus`. A publication review link names the
 project, artifact, and exact version and opens directly in this mode, so refresh,
 browser history, team sign-in, and shared review handoffs preserve the same saved

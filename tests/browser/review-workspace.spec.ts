@@ -41,8 +41,12 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
         expect(bounds.width).toBeGreaterThanOrEqual(44);
         expect(bounds.height).toBeGreaterThanOrEqual(44);
       }));
+      // The buttons share one row under a single line naming the artifact.
+      const tops = await Promise.all((await targets.all()).map((target) =>
+        target.evaluate((button) => button.getBoundingClientRect().top)));
+      expect(new Set(tops).size).toBe(1);
       const row = await bar.boundingBox();
-      expect(row?.height).toBe(44);
+      expect(row?.height).toBeLessThanOrEqual(68);
     };
     await checkWidth(320);
     await checkWidth(375);
@@ -86,6 +90,58 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
     await exit.tap();
     await expect(page).not.toHaveURL(/view=focus/u);
     await expect(page).toHaveURL(new RegExp(body.version.id, "u"));
+  } finally {
+    await stopBrowserFixture(fixture);
+  }
+});
+
+test("CMT-015-B: the full-screen bar names the artifact and exact version, marks a past version and truncates a long title on a phone", async ({browser}) => {
+  const fixture = await startBrowserFixture(browser);
+  const {page} = fixture;
+  try {
+    const name = "Quarterly survey results for the regional review board and the national steering committee";
+    const first = await publishNew(fixture.server, fixture.installation, {
+      accessSetting: "account_required",
+      content,
+      idempotencyKey: "workspace-focus-identity-old",
+      name,
+    });
+    const second = await publishVersion(fixture.server, fixture.installation, {
+      artifactId: first.body.artifact.id,
+      content: content.replace("Survey results", "New survey"),
+      expectedCurrentVersionId: first.body.version.id,
+      idempotencyKey: "workspace-focus-identity-new",
+    });
+    await localLogin(fixture);
+    const bar = page.getByRole("toolbar", {name: "Artifact viewer controls"});
+    const title = bar.getByText(name, {exact: true});
+    const version = bar.getByText(/^v\d+( · Past)?$/u);
+
+    await page.setViewportSize({height: 900, width: 1440});
+    await page.goto(second.body.links.review);
+    await expect(title).toBeInViewport({ratio: 1});
+    await expect(version).toHaveText("v2");
+    await expect(version).toBeInViewport({ratio: 1});
+    // The bar stays on screen beside open comments at the narrowest wide layout.
+    await page.setViewportSize({height: 900, width: 1100});
+    await bar.getByRole("button", {name: /^Comments/u}).click();
+    await expect(page.getByRole("complementary", {name: "Comments"})).toBeVisible();
+    await expect(bar).toBeInViewport({ratio: 1});
+    await expect(version).toBeInViewport({ratio: 1});
+
+    await page.goto(first.body.links.review);
+    await expect(version).toHaveText("v1 · Past");
+    await page.setViewportSize({height: 844, width: 390});
+    await expect(bar).toBeInViewport({ratio: 1});
+    await expect(version).toBeInViewport({ratio: 1});
+    await expect(title).toBeVisible();
+    const line = await title.evaluate((element) => ({
+      clipped: element.scrollWidth > element.clientWidth,
+      fontSize: Number.parseFloat(getComputedStyle(element).fontSize),
+      height: element.getBoundingClientRect().height,
+    }));
+    expect(line.clipped).toBe(true);
+    expect(line.height).toBeLessThan(2 * line.fontSize);
   } finally {
     await stopBrowserFixture(fixture);
   }

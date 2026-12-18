@@ -1624,6 +1624,38 @@ select:focus-visible {
   border-color: color-mix(in oklab, var(--as-iris) 48%, var(--as-border));
 }
 
+/* The exact artifact and version stay named while the workspace chrome is
+   hidden. The width cap keeps the floating bar beside open comments. */
+.as-focus-controls__identity {
+  align-items: baseline;
+  display: flex;
+  gap: 0.4rem;
+  max-width: clamp(6rem, 100vw - 62rem, 18rem);
+  min-width: 0;
+  padding-inline: 0.5rem 0.25rem;
+}
+
+.as-focus-controls__identity strong {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.as-focus-controls__version {
+  color: var(--as-subtle);
+  flex: 0 0 auto;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.as-focus-controls__version[data-past="true"] {
+  color: var(--as-iris);
+}
+
 .as-focus-controls__count {
   align-items: center;
   border-radius: 5px;
@@ -4043,6 +4075,18 @@ select:focus-visible {
     display: inline-flex;
   }
 
+  .as-focus-controls .as-focus-controls__identity {
+    flex: 1 0 100%;
+    justify-content: center;
+    max-width: 100%;
+    padding: 0;
+  }
+
+  /* The comments sheet names the discussion and needs the height. */
+  .as-focus-controls-dock[data-comments-open="true"] .as-focus-controls__identity {
+    display: none;
+  }
+
   .as-focus-controls .as-mode-switch {
     display: none;
   }
@@ -4447,7 +4491,13 @@ select:focus-visible {
 
 .as-app[data-focus-mode="true"] .as-markdown-preview__toolbar {
   padding-right: 1rem;
-  padding-top: 4.25rem;
+}
+
+/* Only hidden controls sit at the top, beside the Preview and Source tabs. */
+@media (min-width: 68.001rem) {
+  .as-app[data-focus-mode="true"]:has(.as-focus-controls-dock[data-collapsed="true"]) .as-markdown-preview__toolbar {
+    padding-top: 4.25rem;
+  }
 }
 
 .as-app[data-focus-mode="true"] .as-preview-panel__body[data-preview-kind="markdown"] {
