@@ -1625,14 +1625,29 @@ select:focus-visible {
 }
 
 /* The exact artifact and version stay named while the workspace chrome is
-   hidden. The width cap keeps the floating bar beside open comments. */
+   hidden. The title gives up width first when the bar runs out of room. */
 .as-focus-controls__identity {
   align-items: baseline;
   display: flex;
   gap: 0.4rem;
-  max-width: clamp(6rem, 100vw - 62rem, 18rem);
+  max-width: 18rem;
   min-width: 0;
   padding-inline: 0.5rem 0.25rem;
+}
+
+/* The toolbar names the version on wide screens, even beside open comments. */
+.as-focus-comments__header .as-focus-controls__identity {
+  display: none;
+}
+
+@media (min-width: 68.001rem) {
+  .as-focus-controls-dock {
+    max-width: calc(100% - 1.5rem);
+  }
+
+  .as-focus-controls-dock[data-comments-open="true"] {
+    max-width: calc(100% - var(--as-focus-comments-width) - 1.5rem);
+  }
 }
 
 .as-focus-controls__identity strong {
@@ -1758,7 +1773,7 @@ select:focus-visible {
   margin: 0;
 }
 
-.as-focus-comments__header span {
+.as-focus-comments__header > div > span {
   background: var(--as-iris-soft);
   color: var(--as-iris);
   font-family: "Atkinson Hyperlegible Mono", monospace;
@@ -4082,9 +4097,26 @@ select:focus-visible {
     padding: 0;
   }
 
-  /* The comments sheet names the discussion and needs the height. */
+  /* While the comments sheet is open, its header names the artifact and
+     version so the dock keeps its compact height. */
   .as-focus-controls-dock[data-comments-open="true"] .as-focus-controls__identity {
     display: none;
+  }
+
+  /* A long title truncates instead of widening the sheet. */
+  .as-focus-comments__header {
+    min-width: 0;
+  }
+
+  .as-focus-comments__header > div {
+    flex-shrink: 0;
+  }
+
+  .as-focus-comments__header .as-focus-controls__identity {
+    display: flex;
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    max-width: none;
   }
 
   .as-focus-controls .as-mode-switch {

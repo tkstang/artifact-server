@@ -95,7 +95,7 @@ test("CMT-015-B CMT-015-F CMT-021-B PUB-013-B: touch links leave every viewer ac
   }
 });
 
-test("CMT-015-B: the full-screen bar names the artifact and exact version, marks a past version and truncates a long title on a phone", async ({browser}) => {
+test("CMT-015-B: the full-screen bar names the artifact and exact version, marks a past version, truncates a long title on a phone and hands the name to the phone comments sheet", async ({browser}) => {
   const fixture = await startBrowserFixture(browser);
   const {page} = fixture;
   try {
@@ -116,6 +116,21 @@ test("CMT-015-B: the full-screen bar names the artifact and exact version, marks
     const bar = page.getByRole("toolbar", {name: "Artifact viewer controls"});
     const title = bar.getByText(name, {exact: true});
     const version = bar.getByText(/^v\d+( · Past)?$/u);
+    const sheet = page.getByRole("complementary", {name: "Comments"});
+    // On a phone the open comments sheet names the artifact and exact version
+    // in its header, and the dock keeps one row of controls.
+    const checkPhoneSheet = async (label: string): Promise<void> => {
+      await bar.getByRole("button", {name: /^Comments/u}).click();
+      await expect(sheet).toBeVisible();
+      await expect(sheet.getByText(name, {exact: true})).toBeInViewport({ratio: 1});
+      await expect(sheet.getByText(label, {exact: true})).toBeInViewport({ratio: 1});
+      const tree = await sheet.ariaSnapshot();
+      expect(tree).toContain(name);
+      expect(tree).toContain(label);
+      expect((await bar.boundingBox())?.height).toBe(44);
+      await sheet.getByRole("button", {name: "Close comments"}).click();
+      await expect(sheet).toBeHidden();
+    };
 
     await page.setViewportSize({height: 900, width: 1440});
     await page.goto(second.body.links.review);
@@ -123,11 +138,14 @@ test("CMT-015-B: the full-screen bar names the artifact and exact version, marks
     await expect(version).toHaveText("v2");
     await expect(version).toBeInViewport({ratio: 1});
     // The bar stays on screen beside open comments at the narrowest wide layout.
-    await page.setViewportSize({height: 900, width: 1100});
+    await page.setViewportSize({height: 900, width: 1089});
     await bar.getByRole("button", {name: /^Comments/u}).click();
-    await expect(page.getByRole("complementary", {name: "Comments"})).toBeVisible();
+    await expect(sheet).toBeVisible();
     await expect(bar).toBeInViewport({ratio: 1});
     await expect(version).toBeInViewport({ratio: 1});
+    const barBounds = await bar.boundingBox();
+    const sheetBounds = await sheet.boundingBox();
+    expect((barBounds?.x ?? 0) + (barBounds?.width ?? Infinity)).toBeLessThanOrEqual(sheetBounds?.x ?? 0);
 
     await page.goto(first.body.links.review);
     await expect(version).toHaveText("v1 · Past");
@@ -142,6 +160,9 @@ test("CMT-015-B: the full-screen bar names the artifact and exact version, marks
     }));
     expect(line.clipped).toBe(true);
     expect(line.height).toBeLessThan(2 * line.fontSize);
+    await checkPhoneSheet("v1 · Past");
+    await page.goto(second.body.links.review);
+    await checkPhoneSheet("v2");
   } finally {
     await stopBrowserFixture(fixture);
   }

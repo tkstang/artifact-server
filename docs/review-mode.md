@@ -6,7 +6,7 @@ Every artifact has a default `reviewMode`: `annotate` or `interact`. Existing ar
 
 ## Review a file
 
-Open a Review link to work on the version and file the sender selected. In full screen, the bar names the artifact and the version you are viewing, such as `v2 · Past` when a newer version exists. Open **Comments** to see the discussion. On a phone, **More** also gives you access to files and downloads. Use **Exit full screen** to return to the workspace.
+Open a Review link to work on the version and file the sender selected. In full screen, the bar names the artifact and the version you are viewing, such as `v2 · Past` when a newer version exists. On a phone, the **Comments** sheet shows the name and version in its header while it is open. Open **Comments** to see the discussion. On a phone, **More** also gives you access to files and downloads. Use **Exit full screen** to return to the workspace.
 
 - In **Annotate**, select text or a page element. Check the excerpt, add another target if needed and select **Post comment**. A numbered marker opens its thread. Use **Add a comment** in **Comments** for a note about the version as a whole.
 - A comment or reply written by an agent shows an **Agent** tag beside the author's name. The tag follows the account that wrote it, a service principal, so it stays after the agent disconnects. A key that acts for a member is not tagged.

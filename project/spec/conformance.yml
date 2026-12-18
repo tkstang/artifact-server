@@ -2756,7 +2756,7 @@ requirements:
     owner: artifact-comments
     source: {file: artifact-comments-spec.md, anchor: conformance-requirements-to-add}
     acceptance:
-      behavior: {id: CMT-015-B, description: "Open one review route and observe no management shell, the exact artifact and version in one compact bar, which focus mode keeps with a past version marked and a long title truncated to one line on a phone, the artifact receiving the remaining viewport, comments and version navigation opening only when requested, a version-specific share action, and an explicit focus-mode exit."}
+      behavior: {id: CMT-015-B, description: "Open one review route and observe no management shell, the exact artifact and version in one compact bar, which focus mode keeps with a past version marked and a long title truncated to one line on a phone, moving it into the comments sheet header while that sheet is open on a phone, the artifact receiving the remaining viewport, comments and version navigation opening only when requested, a version-specific share action, and an explicit focus-mode exit."}
       failure: {id: CMT-015-F, description: "At a narrow viewport, opening comments or version navigation overlays the artifact instead of shrinking it, closing the surface restores the artifact, and focus mode never removes its visible exit control."}
     deployments: *all
     status: behavior_verified
@@ -2766,7 +2766,7 @@ requirements:
         tests: [CMT-015-B, CMT-015-F]
         result: pass
         run: project/evidence/cmt-015-focus-identity-browser.json
-        recorded_at: "2026-12-18T02:02:04.485Z"
+        recorded_at: "2026-12-18T02:23:11.935Z"
 
   # Fork-local requirement (tkstang/artifact-server); not part of upstream.
   - id: THM-001
