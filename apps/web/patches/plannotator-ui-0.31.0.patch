@@ -245,7 +245,7 @@ diff --git a/components/html-viewer/bridge-script.ts b/components/html-viewer/br
 -    '.pn-marker-icon path { fill: var(--pn-accent, #d97757); stroke: #fff; stroke-width: 1.65; }',
 -    '.pn-marker-num { pointer-events: none; position: relative; transform: translate(-0.5px, -1.5px); color: #fff; font: 700 10px/1 system-ui, -apple-system, sans-serif; user-select: none; }',
 +    '.pn-marker { position: fixed; box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 4px; border: 2px solid #fff; border-radius: 16px; background: #b45309; box-shadow: 0 1px 4px #18143a38; transform: translate(-50%, -50%); pointer-events: auto; cursor: pointer; display: flex; align-items: center; justify-content: center; animation: pn-marker-in 0.15s ease-out both; }',
-+    '.pn-marker[data-selected="true"], .pn-marker:focus-visible { outline: 2px solid #f59e0b; }',
++    '.pn-marker[data-selected="true"], .pn-marker:focus-visible { outline: 2px solid #92400e; box-shadow: 0 0 0 4px #fde68a, 0 1px 4px #18143a38; }',
 +    '.pn-marker[data-edge="true"]:not(:hover):not(:focus-visible) { min-width: 8px; width: 8px; padding: 0; border-width: 1px; border-radius: 3px; }',
 +    '.pn-marker[data-edge="true"]:not(:hover):not(:focus-visible) .pn-marker-num { visibility: hidden; }',
 +    '.pn-marker::after { content: ""; position: absolute; inset: -2px -8px; }',
