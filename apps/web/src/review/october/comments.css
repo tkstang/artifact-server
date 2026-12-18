@@ -73,7 +73,7 @@
 /* The whole-document composer sits near the top: a label and a resting
    field that opens on use. */
 .as-comments [data-new-thread-composer] {
-  background: transparent;
+  background: var(--as-surface);
   border-bottom: 1px solid var(--as-border);
   border-top: 1px solid var(--as-border);
   max-height: 60%;
