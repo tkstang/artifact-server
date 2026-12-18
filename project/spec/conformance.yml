@@ -5426,4 +5426,4 @@ requirements:
         tests: [MSP-001-B, MSP-001-F]
         result: pass
         run: project/evidence/markdown-source-references-browser.json
-        recorded_at: "2026-12-16T23:37:50.008Z"
+        recorded_at: "2026-12-18T02:34:38.674Z"

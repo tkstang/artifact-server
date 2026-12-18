@@ -8,7 +8,8 @@ Every artifact has a default `reviewMode`: `annotate` or `interact`. Existing ar
 
 Open a Review link to work on the version and file the sender selected. In full screen, open **Comments** to see the discussion. On a phone, **More** also gives you access to files and downloads. Use **Exit full screen** to return to the workspace.
 
-- In **Annotate**, select text or a page element. Check the excerpt, add another target if needed and select **Post comment**. A numbered marker opens its thread. Use **Add a comment** in **Comments** for a note about the version as a whole.
+- In **Annotate**, select text or a page element. Check the excerpt, add another target if needed and select **Post comment**. A numbered marker opens its thread. Use **Add a comment** (the "Comment on the whole document…" field near the top of **Comments**) for a note about the version as a whole.
+- In **Comments**, choose **Open**, **All unsent**, **Resolved** or **Sent** to filter threads; each shows its count. When an agent's reply is the latest on an open thread, the card says so, for example "Pi replied — check it and resolve".
 - A comment or reply written by an agent shows an **Agent** tag beside the author's name. The tag follows the account that wrote it, a service principal, so it stays after the agent disconnects. A key that acts for a member is not tagged.
 - On a Markdown Preview, a comment also records the source lines of the block you selected whenever Review can place that block exactly, so agents can open the right lines of that version. A text selection records lines only when its text appears once in the document; select a page element instead when it repeats. See [Markdown source lines on comments](./mcp.md#markdown-source-lines-on-comments).
 - Use **Cancel** on an unfinished reply to keep a local draft. Select **Resume reply** on that thread to continue. **Discard** removes the draft.
