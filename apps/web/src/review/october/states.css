@@ -51,7 +51,7 @@
   justify-self: end;
 }
 
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .as-catalog-empty--project .as-copy .as-button {
     min-height: 44px;
   }
@@ -91,6 +91,14 @@
   padding: 0;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+@media (any-pointer: coarse) {
+  .as-preview-empty-hint .as-link-button {
+    align-items: center;
+    display: inline-flex;
+    min-height: 44px;
+  }
 }
 
 /* Select, loading and unavailable states read as text, not as a card. */

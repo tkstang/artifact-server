@@ -1668,7 +1668,22 @@ function ArtifactReview({
                 <p className="as-preview-empty-hint">
                   Nothing is published here yet.{" "}
                   {catalogOpen ? "The catalog shows how to publish the first artifact." : (
-                    <button className="as-link-button" onClick={() => setCatalogOpen(true)} type="button">
+                    <button
+                      className="as-link-button"
+                      onClick={() => {
+                        setCatalogOpen(true);
+                        // The button leaves with the closed catalog. A phone drawer
+                        // places focus itself; a dock needs it moved to the publish step.
+                        if (phoneScreen.matches) return;
+                        window.requestAnimationFrame(() => {
+                          const copy = catalogPanelRef.current?.querySelector<HTMLElement>(
+                            ".as-catalog-empty--project .as-copy button",
+                          );
+                          (copy ?? catalog.searchInput.current)?.focus();
+                        });
+                      }}
+                      type="button"
+                    >
                       Open the catalog to publish the first one.
                     </button>
                   )}
