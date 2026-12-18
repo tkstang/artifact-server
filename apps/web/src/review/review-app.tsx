@@ -1033,6 +1033,22 @@ function ArtifactReview({
     }
   });
   const covered = overlay !== null && !(overlay === "inspector" && targeting);
+  // Focus mode names the exact artifact and version in its toolbar and, on a
+  // phone while comments are open, in the comments sheet header.
+  const focusIdentity = (
+    <span className="as-focus-controls__identity">
+      <strong title={details?.artifact.name}>{details?.artifact.name ?? selectedItem?.artifact.name}</strong>
+      {selectedVersion !== null && details !== null ? (
+        <span
+          className="as-focus-controls__version"
+          data-past={selectedVersionId !== details.artifact.currentVersionId}
+        >
+          v{selectedVersion.version.number}
+          {selectedVersionId === details.artifact.currentVersionId ? null : " · Past"}
+        </span>
+      ) : null}
+    </span>
+  );
   const pageMode = canToggleMode ? (
     <div aria-label="Page mode" className="as-mode-switch" role="group">
       <IconButton
@@ -1366,6 +1382,7 @@ function ArtifactReview({
                   inert={focusControlsCollapsed}
                   role="toolbar"
                 >
+                  {focusIdentity}
                   {pageMode}
                   {canToggleMode ? (
                     <button
@@ -1518,6 +1535,7 @@ function ArtifactReview({
                     <h2 id="review-focus-comments-title">Comments</h2>
                     <span>{openCommentCount}</span>
                   </div>
+                  {focusIdentity}
                   <IconButton
                     keyShortcuts="] Escape"
                     label="Close comments"
