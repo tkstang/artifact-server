@@ -17,6 +17,12 @@ function emptySent(): SentComments {
   return {threads: [], replies: new Map(), receipts: new Map()};
 }
 
+/** An agent still has this held thread: sent, not returned, and not yet resolved. */
+export function threadIsWithAgent(thread: CommentThread, receipt: AgentDispatch | undefined): boolean {
+  return thread.state === "open" && receipt !== undefined
+    && (dispatchIsCancelable(receipt.state) || receipt.state === "delivered");
+}
+
 /** Track a version’s held threads and remember how a send left this view.
  * Only look up sends for this version, including its just-released threads. */
 export function useSentComments(
@@ -26,6 +32,8 @@ export function useSentComments(
 ) {
   const [sent, setSent] = useState(emptySent);
   const [loading, setLoading] = useState(false);
+  // True once this version's held threads have loaded at least once.
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const request = useRef(0);
   const held = useRef<readonly string[]>([]);
@@ -50,6 +58,7 @@ export function useSentComments(
       if (current !== request.current) return;
       held.current = ids;
       setError(null);
+      setLoaded(true);
       setSent((prior) => {
         const next = new Map(receipts);
         for (const [id, receipt] of prior.receipts) {
@@ -77,16 +86,18 @@ export function useSentComments(
     setError(null);
     setSent(emptySent());
     setLoading(false);
+    setLoaded(false);
     void load();
     return () => { request.current += 1; };
   }, [load]);
 
-  // A canceled or failed send can return to Open even while Sent is closed.
-  const pending = sent.threads.some(({id}) => {
-    const receipt = sent.receipts.get(id);
-    return receipt !== undefined && dispatchIsCancelable(receipt.state);
+  // A canceled or failed send can return to Open even while Sent is closed,
+  // and an agent can resolve delivered threads that Open still counts.
+  const pending = sent.threads.some((thread) => {
+    const receipt = sent.receipts.get(thread.id);
+    return receipt !== undefined && (dispatchIsCancelable(receipt.state) || threadIsWithAgent(thread, receipt));
   });
   useCommentPoll(() => load(true), !loading && (visible || pending) && artifactId !== null && versionId !== null);
 
-  return {...sent, error, loading, load};
+  return {...sent, error, loaded, loading, load};
 }

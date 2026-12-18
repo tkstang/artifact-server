@@ -518,6 +518,89 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
   }
 });
 
+test("SND-001-B SND-001-F: an empty Open filter waits for sent comments and counts them per agent until they are resolved", async ({browser}) => {
+  const fixture = await startSendFixture(browser);
+  const {page} = fixture;
+  const gate = Promise.withResolvers<void>();
+  try {
+    const {body} = await publishNew(fixture.server, fixture.installation, {
+      accessSetting: "account_required", content: fixtureHtml, idempotencyKey: "send-held-fixture",
+    });
+    const subject = {artifactId: body.artifact.id, versionId: body.version.id};
+    const thread = (text: string, key: string) => createThreadOverApi(fixture, {
+      ...subject, body: text, idempotencyKey: `send-held-thread-${key}`,
+    });
+    const piMap = await thread("Check the map.", "pi-map");
+    const piHeading = await thread("Check the heading.", "pi-heading");
+    const eastLegend = await thread("Check the legend.", "east");
+    const westScale = await thread("Check the scale.", "west");
+    const done = await thread("Check the title.", "done");
+    const pi = await connectAgent(fixture, {key: "send-held-pi", name: "Pi"});
+    const east = await connectAgent(fixture, {key: "send-held-east", name: "coast", directory: "/field/east"});
+    const west = await connectAgent(fixture, {key: "send-held-west", name: "coast", directory: "/field/west"});
+    const owner = new ApiClient(fixture.server, fixture.installation.apiToken);
+    expect((await owner.setThreadState(body, done.id, "resolved")).status).toBe(200);
+    const sends: readonly [string, readonly string[]][] = [
+      [pi.agentId, [piMap.id, piHeading.id]],
+      [east.agentId, [eastLegend.id]],
+      [west.agentId, [westScale.id]],
+    ];
+    const sent = await Promise.all(sends.map(([agentId, threadIds]) => owner.sendDispatch({
+      agentId, idempotencyKey: `send-held-dispatch-${agentId}`, projectId: "prj_default", threadIds,
+    })));
+    expect(sent.map(({status}) => status)).toEqual([201, 201, 201]);
+    const url = new URL(body.links.review);
+    url.searchParams.delete("view");
+    // Hold the real Sent request so Open renders before it knows what was sent.
+    await page.route((requested) => requested.searchParams.get("dispatched") === "only", async (route) => {
+      await gate.promise;
+      await route.continue();
+    });
+    await page.clock.install();
+    await page.goto(url.href);
+    const filter = page.getByRole("combobox", {name: "Comment filter"});
+    const empty = page.locator(".as-inspector-empty");
+    const viewSent = empty.getByRole("button", {name: "View sent"});
+    await expect(filter.locator("option")).toHaveText(["Open (0)", "All unsent (1)", "Resolved (1)", "Sent (0)"]);
+    await expect(empty).toHaveText("No open comments on this version.");
+    await expect(page.getByText("All comments on this version are resolved.")).toHaveCount(0);
+    gate.resolve();
+    await expect(empty).toContainText(
+      "No open comments. 2 comments are with Pi, 1 with coast · /field/east, 1 with coast · /field/west.",
+    );
+    await viewSent.click();
+    await expect(filter).toHaveValue("sent");
+    await expect(page.getByRole("article")).toHaveCount(4);
+
+    const delivered = await Promise.all([pi, east, west].map(async (agent) => {
+      const response = await agent.client.claim(agent.agentId, 1);
+      expect(response.status).toBe(200);
+      const dispatch = dispatchEnvelopeSchema.parse(await response.json()).dispatch;
+      return (await agent.client.reportDelivered(dispatch.id, agent.agentId)).status;
+    }));
+    expect(delivered).toEqual([200, 200, 200]);
+    await page.getByRole("button", {name: "Reload"}).click();
+    await expect(page.getByText("Delivered", {exact: true})).toHaveCount(4);
+    await filter.selectOption("open");
+    // Nothing can be canceled now, but Open still counts delivered comments,
+    // so it keeps checking until the agents resolve them.
+    const resolvePi = await Promise.all([piMap.id, piHeading.id].map((id) => owner.setThreadState(body, id, "resolved")));
+    expect(resolvePi.map(({status}) => status)).toEqual([200, 200]);
+    await page.clock.fastForward(8_000);
+    await expect(empty).toContainText(
+      "No open comments. 1 comment is with coast · /field/east, 1 with coast · /field/west.",
+    );
+    const resolveCoast = await Promise.all([eastLegend.id, westScale.id].map((id) => owner.setThreadState(body, id, "resolved")));
+    expect(resolveCoast.map(({status}) => status)).toEqual([200, 200]);
+    await page.clock.fastForward(8_000);
+    await expect(empty).toHaveText("All comments on this version are resolved.");
+    await expect(viewSent).toHaveCount(0);
+  } finally {
+    gate.resolve();
+    await stopSendFixture(fixture);
+  }
+});
+
 test("SND-001-F: retrying an interrupted send reuses the note and key only for the remaining comments", async ({browser}) => {
   const fixture = await startSendFixture(browser);
   const {page} = fixture;

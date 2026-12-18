@@ -13,6 +13,7 @@ import {HugeiconsIcon} from "@hugeicons/react";
 
 import {
   api,
+  type AgentDispatch,
   type AgentPresence,
   type CommentThread,
 } from "@/api/client";
@@ -35,7 +36,7 @@ import {ReviewDraftComposer} from "./review-draft-composer.tsx";
 import {SelectionComposer, selectionExcerpt, type SelectionEditor} from "./review-selection.tsx";
 import {useCommentViewport} from "./use-comment-viewport.ts";
 import type {ReviewCommentSession} from "./use-review-comments.ts";
-import {useSentComments} from "./use-sent-comments.ts";
+import {threadIsWithAgent, useSentComments} from "./use-sent-comments.ts";
 
 function agentPresenceSummary(agents: readonly AgentPresence[] | null): string {
   if (agents === null) return "Checking presence…";
@@ -84,6 +85,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   const {
     error: sentError,
     load: loadSent,
+    loaded: sentLoaded,
     loading: sentLoading,
     receipts,
     replies: sentReplies,
@@ -152,17 +154,28 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
     return state === "canceled" || state === "failed";
   });
   const resolvedThreads = session.threads.filter((thread) => thread.state === "resolved");
-  // Held open threads an agent still has; they are neither open here nor resolved.
-  const withAgentNames = sentThreads.flatMap(({id, state}) => {
-    const receipt = receipts.get(id);
-    return state === "open" && receipt !== undefined
-      && (dispatchIsCancelable(receipt.state) || receipt.state === "delivered")
-      ? [receipt.agentDisplayName] : [];
-  });
-  const withAgentRecipient = new Set(withAgentNames).size === 1 ? withAgentNames[0] : "agents";
-  const withAgentSummary = withAgentNames.length === 0 ? null : withAgentNames.length === 1
-    ? `No open comments. 1 comment is with ${withAgentRecipient}.`
-    : `No open comments. ${withAgentNames.length} comments are with ${withAgentRecipient}.`;
+  // Until held threads load, Open cannot tell sent comments from resolved ones.
+  const sentKnown = sentLoaded && sentError === null;
+  const holders = new Map<string, {readonly count: number; readonly dispatch: AgentDispatch}>();
+  for (const thread of sentKnown ? sentThreads : []) {
+    const receipt = receipts.get(thread.id);
+    if (receipt === undefined || !threadIsWithAgent(thread, receipt)) continue;
+    holders.set(receipt.agentId, {count: (holders.get(receipt.agentId)?.count ?? 0) + 1, dispatch: receipt});
+  }
+  const holderLabel = (dispatch: AgentDispatch): string => {
+    const agent = agents?.find(({id}) => id === dispatch.agentId);
+    return agent !== undefined && destination.ambiguous(agent)
+      ? `${dispatch.agentDisplayName} · ${destination.directory(agent)}`
+      : dispatch.agentDisplayName;
+  };
+  const [firstHolder, ...otherHolders] = [...holders.values()]
+    .map(({count, dispatch}) => ({count, label: holderLabel(dispatch)}))
+    .toSorted((left, right) => right.count - left.count || left.label.localeCompare(right.label));
+  const withAgentSummary = firstHolder === undefined ? null
+    : `No open comments. ${firstHolder.count === 1 ? "1 comment is" : `${firstHolder.count} comments are`} with ${
+      firstHolder.label}${otherHolders.map(({count, label}) => `, ${count} with ${label}`).join("")}.`;
+  const allResolved = sentKnown && sentThreads.every(({state}) => state === "resolved")
+    && resolvedThreads.length + sentThreads.length > 0;
   const visibleThreads = view === "sent"
     ? sentThreads
     : view === "all"
@@ -384,7 +397,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                 ? "No sent comments on this version."
                 : view === "open" && withAgentSummary !== null
                   ? withAgentSummary
-                  : view === "open" && resolvedThreads.length > 0
+                  : view === "open" && allResolved
                     ? "All comments on this version are resolved."
                     : `No ${view} comments on this version.`}
             {view === "open" && withAgentSummary !== null ? (
