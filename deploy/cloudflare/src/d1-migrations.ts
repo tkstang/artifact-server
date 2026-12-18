@@ -656,6 +656,24 @@ export async function migrateD1(
 async function addCommentRegisteredAgentIfMissing(
   database: D1Database,
 ): Promise<void> {
+  const missing = await tablesMissingCommentRegisteredAgent(database);
+  if (missing.length === 0) return;
+  try {
+    await database.batch(missing.map((table) => database.prepare(
+      `ALTER TABLE ${table} ADD COLUMN author_registered_agent INTEGER NOT NULL DEFAULT 0 CHECK (author_registered_agent IN (0, 1))`,
+    )));
+  } catch (error) {
+    // Two isolates can both see the column missing during an upgrade; the one
+    // that loses the race fails with a duplicate column. That is only success
+    // when the winner left both tables with the column.
+    if (!(error instanceof Error) || !isDuplicateColumnError(error)) throw error;
+    if ((await tablesMissingCommentRegisteredAgent(database)).length > 0) throw error;
+  }
+}
+
+async function tablesMissingCommentRegisteredAgent(
+  database: D1Database,
+): Promise<readonly string[]> {
   const tables = ["comment_threads", "comment_replies"] as const;
   const checked = await Promise.all(tables.map(async (table) => ({
     missing: !hasColumn(
@@ -664,12 +682,13 @@ async function addCommentRegisteredAgentIfMissing(
     ),
     table,
   })));
-  const statements = checked
-    .filter(({missing}) => missing)
-    .map(({table}) => database.prepare(
-      `ALTER TABLE ${table} ADD COLUMN author_registered_agent INTEGER NOT NULL DEFAULT 0 CHECK (author_registered_agent IN (0, 1))`,
-    ));
-  if (statements.length > 0) await database.batch(statements);
+  return checked.filter(({missing}) => missing).map(({table}) => table);
+}
+
+function isDuplicateColumnError(error: Error): boolean {
+  return /duplicate column name/iu.test(
+    error.cause instanceof Error ? `${error.message} ${error.cause.message}` : error.message,
+  );
 }
 
 /** Give staged uploads a nullable grant digest; older uploads keep none. */
