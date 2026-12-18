@@ -166,10 +166,15 @@ const commentAuthorSchema = z.object({
   principalKind: z.enum(["human", "service"]),
 });
 
+/** Thread and reply authors also record whether they wrote as a registered agent. */
+const commentWriterSchema = commentAuthorSchema.extend({
+  registeredAgent: z.boolean(),
+});
+
 const commentThreadSchema = z.object({
   anchor: z.unknown(),
   artifactId: z.string(),
-  author: commentAuthorSchema,
+  author: commentWriterSchema,
   body: z.string(),
   createdAt: z.iso.datetime(),
   id: z.string(),
@@ -192,7 +197,7 @@ const commentThreadEnvelopeSchema = z.object({thread: commentThreadSchema})
   .strict();
 
 const commentReplySchema = z.object({
-  author: commentAuthorSchema,
+  author: commentWriterSchema,
   body: z.string(),
   createdAt: z.iso.datetime(),
   id: z.string(),
@@ -360,7 +365,10 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
       await database.run(Effect.gen(function*() {
         const sql = yield* SqlClient;
         yield* sql.withTransaction(Effect.gen(function*() {
-          // Migration 14 (artifact owners) follows review mode, so roll it back first.
+          // Migrations 15 (comment authorship) and 14 (artifact owners) follow
+          // review mode, so roll them back first.
+          yield* sql.unsafe("ALTER TABLE comment_threads DROP COLUMN author_registered_agent");
+          yield* sql.unsafe("ALTER TABLE comment_replies DROP COLUMN author_registered_agent");
           yield* sql.unsafe("DROP INDEX artifacts_project_owner_active_created");
           yield* sql.unsafe("ALTER TABLE artifacts DROP COLUMN owner_principal_id, DROP COLUMN restricted");
           yield* sql.unsafe("ALTER TABLE idempotency_records DROP COLUMN restricted");
@@ -2834,10 +2842,9 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
       );
       expect(read.status).toBe(200);
       const details = commentDetailsSchema.parse(await read.json());
-      const flag = z.object({registeredAgent: z.boolean()}).loose();
       return {
-        replies: details.replies.map(({author}) => flag.parse(author).registeredAgent),
-        thread: flag.parse(details.thread.author).registeredAgent,
+        replies: details.replies.map(({author}) => author.registeredAgent),
+        thread: details.thread.author.registeredAgent,
       };
     };
     const before = await annotate("Written before any agent registered.");

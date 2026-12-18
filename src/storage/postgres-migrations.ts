@@ -833,6 +833,9 @@ export const readPostgresMigrationStatus = Effect.gen(function*() {
   }, {
     migration_id: 14,
     name: "artifact_owner",
+  }, {
+    migration_id: 15,
+    name: "comment_registered_agent",
   }] as const;
   const observedRequiredHistory = rows.filter(
     (row) => row.migration_id <= requiredPostgresSchemaVersion,
