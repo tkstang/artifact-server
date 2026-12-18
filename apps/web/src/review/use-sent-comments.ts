@@ -24,11 +24,13 @@ export function threadIsWithAgent(thread: CommentThread, receipt: AgentDispatch 
 }
 
 /** Track a version’s held threads and remember how a send left this view.
- * Only look up sends for this version, including its just-released threads. */
+ * Only look up sends for this version, including its just-released threads.
+ * `summaryShown` means a visible Open view summarizes what agents still hold. */
 export function useSentComments(
   {artifactId, projectId, reload}: ReviewCommentSession,
   versionId: string | null,
   visible: boolean,
+  summaryShown = false,
 ) {
   const [sent, setSent] = useState(emptySent);
   const [loading, setLoading] = useState(false);
@@ -91,13 +93,20 @@ export function useSentComments(
     return () => { request.current += 1; };
   }, [load]);
 
-  // A canceled or failed send can return to Open even while Sent is closed,
-  // and an agent can resolve delivered threads that Open still counts.
-  const pending = sent.threads.some((thread) => {
-    const receipt = sent.receipts.get(thread.id);
-    return receipt !== undefined && (dispatchIsCancelable(receipt.state) || threadIsWithAgent(thread, receipt));
+  // A canceled or failed send can return to Open even while Sent is closed.
+  const pending = sent.threads.some(({id}) => {
+    const receipt = sent.receipts.get(id);
+    return receipt !== undefined && dispatchIsCancelable(receipt.state);
   });
-  useCommentPoll(() => load(true), !loading && (visible || pending) && artifactId !== null && versionId !== null);
+  // A shown Open summary also follows delivered threads until agents resolve
+  // them, and retries a failed load instead of staying unsure.
+  const summaryStale = summaryShown && (error !== null || sent.threads.some((thread) =>
+    threadIsWithAgent(thread, sent.receipts.get(thread.id))
+  ));
+  useCommentPoll(
+    () => load(true),
+    !loading && (visible || pending || summaryStale) && artifactId !== null && versionId !== null,
+  );
 
   return {...sent, error, loaded, loading, load};
 }

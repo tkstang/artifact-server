@@ -27,6 +27,11 @@ const fixtureHtml = "<!doctype html><html lang=\"en\"><head><title>Send all fixt
 
 type SendFixture = BrowserFixture & {readonly clock: MutableClock};
 
+/** The Review request that lists a version's held (sent) threads. */
+function sentRequest(url: URL): boolean {
+  return url.searchParams.get("dispatched") === "only";
+}
+
 async function startSendFixture(browser: Browser): Promise<SendFixture> {
   const installation = await createTestInstallation();
   const clock = new MutableClock();
@@ -551,10 +556,14 @@ test("SND-001-B SND-001-F: an empty Open filter waits for sent comments and coun
     expect(sent.map(({status}) => status)).toEqual([201, 201, 201]);
     const url = new URL(body.links.review);
     url.searchParams.delete("view");
-    // Hold the real Sent request so Open renders before it knows what was sent.
-    await page.route((requested) => requested.searchParams.get("dispatched") === "only", async (route) => {
+    // Hold the first real Sent request so Open renders before it knows what
+    // was sent, then fail it; later requests reach the server.
+    let sentRequests = 0;
+    await page.route(sentRequest, async (route) => {
+      sentRequests += 1;
+      if (sentRequests > 1) return route.continue();
       await gate.promise;
-      await route.continue();
+      return route.abort("failed");
     });
     await page.clock.install();
     await page.goto(url.href);
@@ -564,10 +573,18 @@ test("SND-001-B SND-001-F: an empty Open filter waits for sent comments and coun
     await expect(filter.locator("option")).toHaveText(["Open (0)", "All unsent (1)", "Resolved (1)", "Sent (0)"]);
     await expect(empty).toHaveText("No open comments on this version.");
     await expect(page.getByText("All comments on this version are resolved.")).toHaveCount(0);
+    const failed = page.waitForEvent("requestfailed", (request) => sentRequest(new URL(request.url())));
     gate.resolve();
-    await expect(empty).toContainText(
-      "No open comments. 2 comments are with Pi, 1 with coast · /field/east, 1 with coast · /field/west.",
-    );
+    await failed;
+    await expect(empty).toHaveText("No open comments on this version.");
+    // Open retries on the comment poll rather than staying unsure.
+    await expect(async () => {
+      await page.clock.fastForward(8_000);
+      await expect(empty).toContainText(
+        "No open comments. 2 comments are with Pi, 1 with coast · /field/east, 1 with coast · /field/west.",
+        {timeout: 1_000},
+      );
+    }).toPass({timeout: 15_000});
     await viewSent.click();
     await expect(filter).toHaveValue("sent");
     await expect(page.getByRole("article")).toHaveCount(4);
@@ -582,14 +599,17 @@ test("SND-001-B SND-001-F: an empty Open filter waits for sent comments and coun
     await page.getByRole("button", {name: "Reload"}).click();
     await expect(page.getByText("Delivered", {exact: true})).toHaveCount(4);
     await filter.selectOption("open");
+    // Once a recipient leaves presence, a short id still tells it apart.
+    expect((await east.client.fetch(`/api/v1/agents/${east.agentId}/disconnect`, {method: "POST"})).status).toBe(204);
     // Nothing can be canceled now, but Open still counts delivered comments,
     // so it keeps checking until the agents resolve them.
     const resolvePi = await Promise.all([piMap.id, piHeading.id].map((id) => owner.setThreadState(body, id, "resolved")));
     expect(resolvePi.map(({status}) => status)).toEqual([200, 200]);
     await page.clock.fastForward(8_000);
-    await expect(empty).toContainText(
-      "No open comments. 1 comment is with coast · /field/east, 1 with coast · /field/west.",
-    );
+    await expect(empty).toContainText("No open comments. 1 comment is with coast · ");
+    await expect(empty).toContainText(`coast · ${east.agentId.slice(-8)}`);
+    await expect(empty).toContainText("coast · /field/west");
+    await expect(empty).not.toContainText("Pi");
     const resolveCoast = await Promise.all([eastLegend.id, westScale.id].map((id) => owner.setThreadState(body, id, "resolved")));
     expect(resolveCoast.map(({status}) => status)).toEqual([200, 200]);
     await page.clock.fastForward(8_000);

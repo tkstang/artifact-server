@@ -1537,6 +1537,7 @@ function ArtifactReview({
                     principalId={session.principal.id}
                     ref={commentsInspectorRef}
                     session={comments}
+                    shown={focusCommentsOpen}
                     versionId={selectedVersionId}
                   />
                 </div>

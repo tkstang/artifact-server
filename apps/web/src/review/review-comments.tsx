@@ -50,6 +50,10 @@ function agentPresenceSummary(agents: readonly AgentPresence[] | null): string {
 
 type CommentView = "all" | "open" | "resolved" | "sent";
 
+function holderName(dispatch: AgentDispatch): string {
+  return dispatch.agentDisplayName.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
+}
+
 export interface ReviewCommentsInspectorHandle {
   readonly reload: () => Promise<void>;
   readonly compose: () => void;
@@ -63,6 +67,8 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   readonly canComment: boolean;
   readonly principalId: string;
   readonly session: ReviewCommentSession;
+  /** False while a closed drawer keeps the panel mounted but out of sight. */
+  readonly shown?: boolean;
   readonly versionId: string | null;
 }>(function ReviewCommentsInspector({
   canDeleteAny,
@@ -71,6 +77,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   editor,
   principalId,
   session,
+  shown = true,
   versionId,
 }, ref) {
   const unanchored = new Set(session.unanchoredIds);
@@ -90,7 +97,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
     receipts,
     replies: sentReplies,
     threads: sentThreads,
-  } = useSentComments(session, versionId, view === "sent");
+  } = useSentComments(session, versionId, view === "sent", shown && view === "open");
   const selectedCard = useRef<HTMLElement>(null);
   const commentsRoot = useRef<HTMLDivElement>(null);
   useCommentViewport(commentsRoot);
@@ -162,11 +169,14 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
     if (receipt === undefined || !threadIsWithAgent(thread, receipt)) continue;
     holders.set(receipt.agentId, {count: (holders.get(receipt.agentId)?.count ?? 0) + 1, dispatch: receipt});
   }
+  // Tell same-name recipients apart by folder, or by a short id once an agent is gone.
   const holderLabel = (dispatch: AgentDispatch): string => {
+    const shared = [...holders.values()].some((other) =>
+      other.dispatch.agentId !== dispatch.agentId && holderName(other.dispatch) === holderName(dispatch)
+    );
+    if (!shared) return dispatch.agentDisplayName;
     const agent = agents?.find(({id}) => id === dispatch.agentId);
-    return agent !== undefined && destination.ambiguous(agent)
-      ? `${dispatch.agentDisplayName} · ${destination.directory(agent)}`
-      : dispatch.agentDisplayName;
+    return `${dispatch.agentDisplayName} · ${agent === undefined ? dispatch.agentId.slice(-8) : destination.directory(agent)}`;
   };
   const [firstHolder, ...otherHolders] = [...holders.values()]
     .map(({count, dispatch}) => ({count, label: holderLabel(dispatch)}))
