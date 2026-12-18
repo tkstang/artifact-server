@@ -1,0 +1,207 @@
+/*
+ * October foundation: one interface voice and one primitive set over the
+ * upstream review stylesheet. Selectors repeat upstream's so equal
+ * specificity and later order decide, without !important.
+ *
+ * Voice: sans-serif sentence case for the interface; monospace only for
+ * code, paths, IDs and URLs (.as-mono, code, copy fields, the file list).
+ */
+
+body,
+.as-app {
+  background: var(--as-canvas);
+}
+
+/* Labels, counts and eyebrows upstream draws in tracked mono caps. */
+.as-project-option__status,
+.as-tabular,
+.as-pill,
+.as-tag,
+.as-focus-controls__count,
+.as-focus-comments__header span,
+.as-inspector-section > header span,
+.as-tag-editor input,
+.as-confirm-dialog label > span,
+.as-confirm-dialog select,
+.as-activity-list dd,
+.as-media-preview__loading small,
+.as-markdown-preview__meta,
+.as-agent-folder {
+  font-family: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Keys read as keys, in the interface face. */
+.as-keyboard-shortcuts kbd,
+.as-comments__start kbd {
+  font-family: inherit;
+}
+
+.as-confirm-dialog label > span {
+  color: var(--as-subtle);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+/* shadcn primitives: upstream's preset draws tracked uppercase labels and
+   square corners. The interface speaks in sentence case. */
+[data-slot="button"],
+[data-slot="badge"],
+[data-slot="dialog-title"],
+[data-slot="field-legend"],
+[data-slot="field-label"],
+[data-slot="label"],
+[data-slot="popover-title"],
+[data-slot="tabs-trigger"],
+legend {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+[data-slot="button"] {
+  border-radius: var(--as-radius);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+[data-slot="button"].bg-primary {
+  font-weight: 600;
+}
+
+[data-slot="badge"] {
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+
+[data-slot="dialog-content"],
+[data-slot="popover-content"] {
+  border-radius: var(--as-radius-lg);
+  box-shadow: var(--as-shadow-3);
+}
+
+[data-slot="dialog-overlay"] {
+  backdrop-filter: none;
+  background: var(--as-scrim);
+}
+
+[data-slot="dialog-title"] {
+  font-family: inherit;
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+
+[data-slot="input"],
+[data-slot="textarea"],
+[data-slot="native-select"] {
+  background: var(--as-surface);
+  border: 1px solid var(--as-border-strong);
+  border-radius: var(--as-radius);
+  padding-inline: 0.75rem;
+}
+
+[data-slot="input"]:focus-visible,
+[data-slot="textarea"]:focus-visible,
+[data-slot="native-select"]:focus-visible {
+  border-color: var(--as-iris);
+  box-shadow: 0 0 0 2px var(--as-iris-soft);
+}
+
+[data-slot="checkbox"] {
+  border-radius: 4px;
+}
+
+/* Review buttons: quiet by default, one filled primary per region. */
+.as-button {
+  border-radius: var(--as-radius);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.as-button--primary {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.as-button--secondary {
+  background: var(--as-surface);
+  border-color: var(--as-border-strong);
+  font-size: 0.8125rem;
+}
+
+.as-button:hover:not(:disabled),
+.as-icon-button:hover:not(:disabled) {
+  background: var(--as-hover);
+  color: var(--as-text);
+}
+
+.as-button--primary:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--as-action) 88%, black);
+  color: var(--as-on-action);
+}
+
+.as-icon-button[data-active="true"] {
+  background: var(--as-iris-soft);
+  border-color: transparent;
+  color: var(--as-iris);
+}
+
+/* Pills: rounded, sentence case, neutral unless they carry meaning. */
+.as-pill,
+.as-tag {
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1.2;
+  padding: 0.15rem 0.5rem;
+}
+
+.as-pill {
+  background: var(--as-surface-raised);
+  color: var(--as-subtle);
+}
+
+.as-pill[data-access="public_link"],
+.as-pill[data-author-kind="agent"] {
+  background: var(--as-iris-soft);
+  color: var(--as-iris);
+}
+
+/* Floating surfaces share one radius, one shadow and an unblurred scrim. */
+.as-project-popover,
+.as-catalog-filter-popover,
+.as-keyboard-shortcuts,
+.as-confirm-dialog,
+.as-share-popover,
+.as-agent-setup,
+.as-panel-edge__tooltip {
+  border-color: var(--as-border);
+  border-radius: var(--as-radius-lg);
+  box-shadow: var(--as-shadow-3);
+}
+
+.as-panel-edge__tooltip {
+  box-shadow: var(--as-shadow-2);
+}
+
+.as-confirm-dialog__backdrop,
+.as-home-overlay__backdrop {
+  backdrop-filter: none;
+  background: var(--as-scrim);
+}
+
+.as-project-option,
+.as-project-action {
+  border-radius: var(--as-radius);
+}
+
+/* Inputs in Review dialogs: boxed, sans unless the value is an ID or path. */
+.as-compare-form select,
+.as-confirm-dialog input,
+.as-confirm-dialog select {
+  background: var(--as-surface);
+  border-color: var(--as-border-strong);
+  font-family: inherit;
+  font-size: 0.875rem;
+}

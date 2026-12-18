@@ -93,8 +93,8 @@ diff --git a/components/html-viewer/bridge-script.ts b/components/html-viewer/br
  [data-plannotator-pinpoint-box][data-pinned] {
 -  border-color: var(--pn-accent, #d97757);
 -  background: oklch(from var(--pn-accent, #d97757) l c h / 0.08);
-+  border-color: #6851df;
-+  background: rgba(104, 81, 223, 0.05);
++  border-color: #b45309;
++  background: rgba(245, 158, 11, 0.08);
  }
  @keyframes pn-pinpoint-in {
    from { opacity: 0; transform: scale(0.985); }
@@ -233,19 +233,19 @@ diff --git a/components/html-viewer/bridge-script.ts b/components/html-viewer/br
      '.pn-layer { position: fixed; inset: 0; pointer-events: none; }',
      '.pn-hl { position: fixed; pointer-events: none; border-radius: 2px; box-sizing: border-box; }',
 -    '.pn-hl-comment { background: oklch(0.70 0.18 60 / 0.28); border-bottom: 2px solid var(--pn-accent, #d97757); }',
-+    '.pn-hl-comment { border-bottom: 2px solid #6955dc; }',
++    '.pn-hl-comment { background: rgba(245, 158, 11, 0.22); border-bottom: 2px solid #b45309; }',
      '.pn-hl-deletion { background: oklch(from var(--pn-destructive, #c0392b) l c h / 0.28); background-image: linear-gradient(to bottom, transparent calc(50% - 1px), var(--pn-destructive, #c0392b) calc(50% - 1px), var(--pn-destructive, #c0392b) calc(50% + 1px), transparent calc(50% + 1px)); }',
 -    '.pn-hl-focus { background: oklch(from var(--pn-focus-highlight, #4493f8) l c h / 0.35); box-shadow: 0 0 8px oklch(from var(--pn-focus-highlight, #4493f8) l c h / 0.4); }',
 -    '.pn-hl-draft { background: oklch(from var(--pn-focus-highlight, #4493f8) l c h / 0.22); }',
-+    '.pn-hl-focus, .pn-hl-draft { border-bottom: 2px solid #6047ed; box-shadow: 0 1px 0 #fff9; }',
++    '.pn-hl-focus, .pn-hl-draft { background: rgba(245, 158, 11, 0.4); border-bottom: 2px solid #92400e; box-shadow: 0 1px 0 #fff9; }',
      '.pn-hl-hover { filter: brightness(1.25) saturate(1.1); }',
 -    '.pn-marker { position: fixed; width: 25px; height: 25px; border: 0; padding: 0; margin: 0; background: transparent; transform: translate(-50%, -50%); pointer-events: auto; cursor: pointer; display: flex; align-items: center; justify-content: center; animation: pn-marker-in 0.2s ease-out both; }',
 -    '.pn-marker[data-selected="true"] { transform: translate(-50%, -50%) scale(1.08); }',
 -    '.pn-marker-icon { pointer-events: none; display: block; position: absolute; top: 0; left: 0; width: 100%; height: 100%; filter: drop-shadow(0 1px 3px rgba(0,0,0,.3)); }',
 -    '.pn-marker-icon path { fill: var(--pn-accent, #d97757); stroke: #fff; stroke-width: 1.65; }',
 -    '.pn-marker-num { pointer-events: none; position: relative; transform: translate(-0.5px, -1.5px); color: #fff; font: 700 10px/1 system-ui, -apple-system, sans-serif; user-select: none; }',
-+    '.pn-marker { position: fixed; box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 4px; border: 2px solid #fff; border-radius: 16px; background: #4936c3; box-shadow: 0 1px 4px #18143a38; transform: translate(-50%, -50%); pointer-events: auto; cursor: pointer; display: flex; align-items: center; justify-content: center; animation: pn-marker-in 0.15s ease-out both; }',
-+    '.pn-marker[data-selected="true"], .pn-marker:focus-visible { outline: 2px solid #7462ed; }',
++    '.pn-marker { position: fixed; box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 4px; border: 2px solid #fff; border-radius: 16px; background: #b45309; box-shadow: 0 1px 4px #18143a38; transform: translate(-50%, -50%); pointer-events: auto; cursor: pointer; display: flex; align-items: center; justify-content: center; animation: pn-marker-in 0.15s ease-out both; }',
++    '.pn-marker[data-selected="true"], .pn-marker:focus-visible { outline: 2px solid #92400e; box-shadow: 0 0 0 4px #fde68a, 0 1px 4px #18143a38; }',
 +    '.pn-marker[data-edge="true"]:not(:hover):not(:focus-visible) { min-width: 8px; width: 8px; padding: 0; border-width: 1px; border-radius: 3px; }',
 +    '.pn-marker[data-edge="true"]:not(:hover):not(:focus-visible) .pn-marker-num { visibility: hidden; }',
 +    '.pn-marker::after { content: ""; position: absolute; inset: -2px -8px; }',
@@ -253,7 +253,7 @@ diff --git a/components/html-viewer/bridge-script.ts b/components/html-viewer/br
 +    '.pn-marker-num { pointer-events: none; color: #fff; font: 650 13px/1 system-ui, sans-serif; user-select: none; }',
 +    '.pn-group { position: fixed; inset: auto; max-height: min(60vh, 300px); background: #fff; border: 1px solid #bbbbc3; border-radius: 8px; box-shadow: 0 3px 12px #18143a26; margin: 0; padding: 4px; pointer-events: auto; overflow: auto; }',
 +    '.pn-group button { background: transparent; display: block; width: 100%; min-height: 36px; padding: 4px 10px; color: #212127; font: 500 14px/1.4 system-ui, sans-serif; border: 0; border-radius: 4px; cursor: pointer; text-align: left; }',
-+    '.pn-group button:hover, .pn-group button:focus-visible { background: #ebe8ff; }',
++    '.pn-group button:hover, .pn-group button:focus-visible { background: #fdf0dc; }',
 +    '@media (any-pointer: coarse) { .pn-marker::after { inset: -8px -10px; } .pn-group button { min-height: 44px; } }',
 +    '@media (forced-colors: active) { .pn-marker { background: ButtonFace; color: ButtonText; border-color: ButtonText; } .pn-marker[data-selected="true"], .pn-marker:focus-visible, .pn-group button:focus-visible { outline: 2px solid Highlight; } .pn-hl-focus, .pn-hl-comment { border-color: Highlight; } }',
      '@keyframes pn-marker-in { from { opacity: 0; } to { opacity: 1; } }',

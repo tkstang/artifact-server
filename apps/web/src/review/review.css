@@ -2636,8 +2636,6 @@ select:focus-visible {
   padding: 2px;
 }
 
-.as-comment-filter,
-.as-comments__tools .as-comments__sent,
 .as-comments__connect {
   align-items: center;
   background: transparent;
@@ -2651,18 +2649,6 @@ select:focus-visible {
   max-width: 100%;
   min-height: 32px;
   padding: 4px;
-}
-
-.as-comment-filter select {
-  background-color: transparent;
-  border: 0;
-  color: var(--as-text);
-  cursor: pointer;
-  field-sizing: content;
-  font: inherit;
-  font-weight: 500;
-  min-height: 24px;
-  min-width: 0;
 }
 
 .as-comments__checking {
@@ -3285,7 +3271,7 @@ select:focus-visible {
     display: none;
   }
 
-  .as-comments :is(.as-button, .as-comments__connect, .as-comment-filter select) {
+  .as-comments :is(.as-button, .as-comments__connect) {
     min-height: 44px;
     min-width: 44px;
   }

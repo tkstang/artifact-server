@@ -1,3 +1,5 @@
+import {octoberContentsStyle} from "./october/markdown-paper.ts";
+
 /**
  * Trusted presentation for the generated document. Colors come from the
  * viewer's host-theme tokens (`--background`, `--foreground`, ...), which the
@@ -158,7 +160,7 @@ a:hover { text-decoration-thickness: 2px; }
  */
 export function markdownDocumentScript(): string {
   return `(() => {
-  const contentsStyle = ${JSON.stringify(markdownContentsStyle())};
+  const contentsStyle = ${JSON.stringify(markdownContentsStyle() + octoberContentsStyle())};
   const buildContents = () => {
     const host = document.querySelector("[data-markdown-contents-host]");
     if (host === null || host.shadowRoot !== null) return;

@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import {Popover} from "@base-ui/react/popover";
-import {Cancel01Icon, FilterIcon, Link01Icon} from "@hugeicons/core-free-icons";
+import {Cancel01Icon, Link01Icon} from "@hugeicons/core-free-icons";
 import {HugeiconsIcon} from "@hugeicons/react";
 
 import {
@@ -30,7 +30,8 @@ import {useAgentDestination} from "@/components/dispatch/use-agent-destination";
 import {formatTimestamp} from "@/lib/presentation";
 import {reviewAnchorSchema} from "@/review-frame/protocol";
 
-import {AuthorTag} from "./review-author.tsx";
+import {CommentAvatar} from "./october/comment-avatar.tsx";
+import {AuthorTag, isAgentAuthor} from "./review-author.tsx";
 import {ReviewReply} from "./review-reply.tsx";
 import {ReviewDraftComposer} from "./review-draft-composer.tsx";
 import {SelectionComposer, selectionExcerpt, type SelectionEditor} from "./review-selection.tsx";
@@ -49,6 +50,8 @@ function agentPresenceSummary(agents: readonly AgentPresence[] | null): string {
 }
 
 type CommentView = "all" | "open" | "resolved" | "sent";
+
+const commentViews = ["open", "all", "resolved", "sent"] as const satisfies readonly CommentView[];
 
 function holderName(dispatch: AgentDispatch): string {
   return dispatch.agentDisplayName.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
@@ -101,7 +104,15 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   const selectedCard = useRef<HTMLElement>(null);
   const commentsRoot = useRef<HTMLDivElement>(null);
   useCommentViewport(commentsRoot);
-  const filter = useRef<HTMLSelectElement>(null);
+  const filter = useRef<HTMLDivElement>(null);
+  // Fork (October design): the filter is a row of segments; focus lands on
+  // the pressed one. focusFilter waits a frame for a view change to render.
+  const focusPressedFilter = useCallback(() => {
+    filter.current?.querySelector<HTMLButtonElement>("[aria-pressed=\"true\"]")?.focus();
+  }, []);
+  const focusFilter = useCallback(() => {
+    window.requestAnimationFrame(focusPressedFilter);
+  }, [focusPressedFilter]);
   const [changing, setChanging] = useState<string | null>(null);
   const [resolved, setResolved] = useState<CommentThread | null>(null);
 
@@ -140,7 +151,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   const showSent = () => {
     setView("sent");
     setResolved(null);
-    filter.current?.focus();
+    focusFilter();
   };
   const dispatchUndo = useDispatchUndo({
     busy: destination.busy,
@@ -230,71 +241,15 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
       const cards = Array.from(commentsRoot.current?.querySelectorAll("article") ?? []);
       const card = cards.find((item) => item.dataset["thread"] === updated.id)
         ?? cards.find((item) => item.dataset["thread"] === neighbor?.id);
-      (card ?? filter.current)?.focus();
+      // In this frame, so a Tab after the guard above is not overridden.
+      if (card === undefined) focusPressedFilter();
+      else card.focus();
     });
   };
 
   return (
     <div className="as-comments" ref={commentsRoot}>
       {dispatchUndo.element}
-      <div className="as-comments__tools">
-        <label className="as-comment-filter">
-          <HugeiconsIcon aria-hidden="true" icon={FilterIcon} size={16} strokeWidth={1.6} />
-          <select
-            aria-label="Comment filter"
-            ref={filter}
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-              if (value === "open" || value === "all" || value === "resolved" || value === "sent") {
-                setResolved(null);
-                setView(value);
-              }
-            }}
-            value={view}
-          >
-            <option value="open">Open ({openThreads.length})</option>
-            <option value="all">All unsent ({session.threads.length})</option>
-            <option value="resolved">Resolved ({resolvedThreads.length})</option>
-            <option value="sent">Sent ({sentThreads.length})</option>
-          </select>
-        </label>
-        {sentThreads.length > 0 && view !== "sent" ? (
-          <button className="as-button as-comments__sent" onClick={showSent} type="button">
-            Sent ({sentThreads.length})
-          </button>
-        ) : null}
-        {agents === null && agentError === null ? (
-          <span className="as-comments__checking" role="status">Checking agents…</span>
-        ) : null}
-        {!canDispatch || agents === null || hasDestination || agentError !== null ? null : (
-          <Popover.Root>
-            <Popover.Trigger className="as-comments__connect">
-              <HugeiconsIcon aria-hidden="true" icon={Link01Icon} size={16} strokeWidth={1.6} />
-              Connect agent
-            </Popover.Trigger>
-            <Popover.Portal>
-              <Popover.Positioner align="end" className="as-focus-options" sideOffset={6}>
-                <Popover.Popup aria-label="Connect agent" className="as-agent-setup">
-                  <Popover.Title>Connect an agent</Popover.Title>
-                  <p>Set up an MCP client to receive comments on this version.</p>
-                  <a href="/review/settings/mcp">Open connection settings</a>
-                  {agents.length === 0 ? (
-                    <SendToAgentControl
-                      destination={destination}
-                      feedback={dispatchUndo.feedback}
-                      label={`Send all open (${openThreads.length})…`}
-                      onRefresh={reloadDispatchSurface}
-                      openCount={openThreads.length}
-                      projectId={session.projectId}
-                      resolveBundle={() => Promise.resolve(bundleOfThreads(openThreads))}
-                    />
-                  ) : null}
-                </Popover.Popup>
-              </Popover.Positioner>
-            </Popover.Portal>
-          </Popover.Root>
-        )}
-      </div>
       {agents === null || agents.length === 0 ? null : (
         <div className="as-comments__agents">
           <span>{agentPresenceSummary(agents)}</span>
@@ -329,6 +284,79 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
           />
         </div>
       ) : null}
+      <div className="as-comments__tools">
+        <div aria-label="Comment filter" className="as-comment-segments" ref={filter} role="group">
+          {commentViews.map((value) => {
+            const count = value === "open" ? openThreads.length
+              : value === "all" ? session.threads.length
+                : value === "resolved" ? resolvedThreads.length
+                  : sentThreads.length;
+            const label = value === "open" ? "Open" : value === "all" ? "All unsent"
+              : value === "resolved" ? "Resolved" : "Sent";
+            return (
+              <button
+                aria-pressed={view === value}
+                className="as-comment-segment"
+                key={value}
+                onClick={() => {
+                  // Pressing the current view changes nothing and keeps Undo.
+                  if (value === view) return;
+                  setResolved(null);
+                  setView(value);
+                }}
+                type="button"
+              >
+                {label} ({count})
+              </button>
+            );
+          })}
+        </div>
+        {agents === null && agentError === null ? (
+          <span className="as-comments__checking" role="status">Checking agents…</span>
+        ) : null}
+        {!canDispatch || agents === null || hasDestination || agentError !== null ? null : (
+          <Popover.Root>
+            <Popover.Trigger className="as-comments__connect">
+              <HugeiconsIcon aria-hidden="true" icon={Link01Icon} size={16} strokeWidth={1.6} />
+              Connect agent
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner align="end" className="as-focus-options" sideOffset={6}>
+                <Popover.Popup aria-label="Connect agent" className="as-agent-setup">
+                  <Popover.Title>Connect an agent</Popover.Title>
+                  <p>Set up an MCP client to receive comments on this version.</p>
+                  <a href="/review/settings/mcp">Open connection settings</a>
+                  {agents.length === 0 ? (
+                    <SendToAgentControl
+                      destination={destination}
+                      feedback={dispatchUndo.feedback}
+                      label={`Send all open (${openThreads.length})…`}
+                      onRefresh={reloadDispatchSurface}
+                      openCount={openThreads.length}
+                      projectId={session.projectId}
+                      resolveBundle={() => Promise.resolve(bundleOfThreads(openThreads))}
+                    />
+                  ) : null}
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        )}
+      </div>
+      {canComment && editor.active !== null ? (
+        <SelectionComposer
+          draft={editor.active}
+          editor={editor}
+          key={editor.active.context.threadId}
+          session={session}
+        />
+      ) : canComment && versionId !== null && session.artifactId !== null ? (
+        <ReviewDraftComposer
+          context={{artifactId: session.artifactId, principalId, threadId: null, versionId}}
+          key={`${session.artifactId}-${versionId}`}
+          submit={(body, key) => session.submit(body, null, null, key)}
+        />
+      ) : null}
       {canComment ? null : (
         <p className="as-comments__read-only">
           Comments are read-only for this account or archived project.
@@ -350,7 +378,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
             className="as-icon-button"
             onClick={() => {
               setResolved(null);
-              filter.current?.focus();
+              focusFilter();
             }}
             type="button"
           >
@@ -388,7 +416,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
               className="as-button"
               onClick={() => {
                 setView("open");
-                filter.current?.focus();
+                focusFilter();
               }}
               type="button"
             >
@@ -430,6 +458,15 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
             const lost = view !== "sent" && thread.state === "open" && target !== null
               && session.activePath === thread.path && unanchored.has(thread.id);
             const number = numbering.get(thread.id);
+            // Fork (October design): an open thread whose latest reply an
+            // agent wrote asks for a check, in every view. It reads the
+            // recorded reply author, so it outlives the agent's connection.
+            const lastReply = replies.at(-1);
+            const agentReply = thread.state === "open" && lastReply !== undefined && isAgentAuthor(lastReply.author)
+              ? lastReply
+              : undefined;
+            // Matches the card's Resolve action below.
+            const canResolve = view !== "sent" && canComment;
             const updated = new Date(thread.updatedAt);
             return (
               <li key={thread.id}>
@@ -442,9 +479,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                   ref={session.selectedThreadId === thread.id ? selectedCard : null}
                 >
                   <header>
-                    <span aria-hidden="true" className="as-comment-initials">
-                      {thread.author.displayName.trim().split(/\s+/u).slice(0, 2).map((word) => word[0]).join("").toUpperCase()}
-                    </span>
+                    <CommentAvatar displayName={thread.author.displayName} />
                     <strong title={thread.author.displayName}>{thread.author.displayName}</strong>
                     <AuthorTag author={thread.author} />
                     <time dateTime={thread.updatedAt} title={formatTimestamp(thread.updatedAt)}>
@@ -470,6 +505,11 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                       </button>
                     )}
                     <p>{thread.body}</p>
+                    {agentReply === undefined ? null : (
+                      <p className="as-comment-card__state">
+                        {agentReply.author.displayName} replied{canResolve ? " — check it and resolve" : ""}
+                      </p>
+                    )}
                     <footer>
                       <div className="as-comment-card__meta">
                         <span className="as-visually-hidden">
@@ -598,20 +638,6 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
           })}
         </ol>
       </div>
-      {canComment && editor.active !== null ? (
-        <SelectionComposer
-          draft={editor.active}
-          editor={editor}
-          key={editor.active.context.threadId}
-          session={session}
-        />
-      ) : canComment && versionId !== null && session.artifactId !== null ? (
-        <ReviewDraftComposer
-          context={{artifactId: session.artifactId, principalId, threadId: null, versionId}}
-          key={`${session.artifactId}-${versionId}`}
-          submit={(body, key) => session.submit(body, null, null, key)}
-        />
-      ) : null}
     </div>
   );
 });

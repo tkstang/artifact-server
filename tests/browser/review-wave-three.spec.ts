@@ -162,9 +162,9 @@ test.describe("Artifact Server Review wave three", () => {
         .toBeVisible();
       await conversation.getByRole("button", {name: "Resolve"}).click();
       await expect(conversation).toHaveCount(0);
-      const filter = fixture.page.getByRole("combobox", {name: "Comment filter"});
-      await expect(filter).toHaveValue("open");
-      await filter.selectOption("resolved");
+      const filter = fixture.page.getByRole("group", {name: "Comment filter"});
+      await expect(filter.getByRole("button", {name: /^Open \(/u})).toHaveAttribute("aria-pressed", "true");
+      await filter.getByRole("button", {name: /^Resolved \(/u}).click();
       await expect(conversation).toBeVisible();
       await expect(conversation.getByRole("button", {name: "Reopen"})).toBeVisible();
     } finally {

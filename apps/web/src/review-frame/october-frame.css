@@ -1,0 +1,9 @@
+/*
+ * Fork (October design, docs/fork-design.md): the review frame's own chrome.
+ * Annotate mode marks the document with a hairline in the border colour, not
+ * an accent ring, so the document stays the hero. The ring's colour is an
+ * inline style in @plannotator/ui, hence !important.
+ */
+[data-annotate-armed-ring] {
+  box-shadow: inset 0 0 0 1px var(--border) !important;
+}

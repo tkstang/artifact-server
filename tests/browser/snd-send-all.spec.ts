@@ -20,7 +20,7 @@ import {
   stopBrowserFixture,
   type BrowserFixture,
 } from "./browser-fixture.js";
-import {createThreadOverApi} from "./comment-api.js";
+import {createReplyOverApi, createThreadOverApi} from "./comment-api.js";
 
 const fixtureHtml = "<!doctype html><html lang=\"en\"><head><title>Send all fixture</title></head>"
   + "<body><main><p id=\"target\">Review target</p></main></body></html>";
@@ -50,17 +50,19 @@ async function stopSendFixture(fixture: SendFixture): Promise<void> {
 async function connectAgent(
   fixture: BrowserFixture,
   input: {
+    /** Extra key capabilities, such as replying to comments as the agent. */
+    readonly capabilities?: readonly string[];
     readonly evidence?: "channel" | "mailbox" | "native";
     readonly directory?: string;
     readonly key: string;
     readonly name: string;
   },
-): Promise<{readonly agentId: string; readonly client: ApiClient}> {
+): Promise<{readonly agentId: string; readonly client: ApiClient; readonly token: string}> {
   const cookies = await signInAdministrator(fixture.server, fixture.installation);
   const token = await issueApiKey(
     fixture.server,
     cookies,
-    ["agent:connect"],
+    ["agent:connect", ...input.capabilities ?? []],
     `${input.name} key`,
   );
   const client = new ApiClient(fixture.server, token);
@@ -76,7 +78,7 @@ async function connectAgent(
       ...registration,
       capabilities: {beacon: false, evidence: input.evidence},
     });
-  return {agentId: agent.id, client};
+  return {agentId: agent.id, client, token};
 }
 
 test.describe("Review send-all", () => {
@@ -178,7 +180,8 @@ test.describe("Review send-all", () => {
       await expect(openEmpty).toBeVisible();
       await expect(page.getByRole("button", {name: "Sent (101)"})).toBeVisible();
       await openEmpty.getByRole("button", {name: "View sent"}).click();
-      await expect(page.getByRole("combobox", {name: "Comment filter"})).toHaveValue("sent");
+      await expect(page.getByRole("group", {name: "Comment filter"}).getByRole("button", {name: /^Sent \(/u}))
+        .toHaveAttribute("aria-pressed", "true");
       await expect(page.locator(".as-comment-card")).toHaveCount(101);
       await expect(page.getByText("Queued", {exact: true})).toHaveCount(101);
       await expect(catalogRow).toBeVisible();
@@ -205,7 +208,7 @@ test.describe("Review send-all", () => {
         hasText: queuedThread.body,
       });
       await queuedCard.getByRole("button", {name: "Cancel send"}).click();
-      await page.getByRole("combobox", {name: "Comment filter"}).selectOption("open");
+      await page.getByRole("group", {name: "Comment filter"}).getByRole("button", {name: /^Open \(/u}).click();
       await expect(page.locator(".as-comment-card")).toHaveCount(1);
       await expect(page.getByText(queuedThread.body)).toBeVisible();
       await expect(page.getByRole("button", {
@@ -424,7 +427,9 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
     const other = await createThreadOverApi(fixture, {
       ...subject, body: "Check the heading.", idempotencyKey: "send-receipt-second",
     });
-    const agent = await connectAgent(fixture, {key: "send-receipt-key", name: "studio"});
+    const agent = await connectAgent(fixture, {
+      capabilities: ["comment:write"], key: "send-receipt-key", name: "studio",
+    });
     const owner = new ApiClient(fixture.server, fixture.installation.apiToken);
     const claim = async () => {
       const response = await agent.client.claim(agent.agentId, 1);
@@ -435,7 +440,8 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
     url.searchParams.delete("view");
     await page.clock.install();
     await page.goto(url.href);
-    const filter = page.getByRole("combobox", {name: "Comment filter"});
+    const filter = page.getByRole("group", {name: "Comment filter"});
+    const view = (name: string) => filter.getByRole("button", {name: new RegExp(`^${name} \\(`, "u")});
     const card = page.getByRole("article").filter({hasText: item.body});
     const heading = page.getByRole("article").filter({hasText: other.body});
     const cancel = card.getByRole("button", {name: "Cancel send"});
@@ -451,35 +457,66 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
     await page.mouse.move(0, 0);
     await page.clock.fastForward(9_000);
     await expect(undo).toBeFocused();
-    await filter.focus();
+    await view("Open").focus();
     await page.clock.fastForward(9_000);
     await expect(undo).toHaveCount(0);
-    await expect(filter.locator("option")).toHaveText(["Open (0)", "All unsent (1)", "Resolved (1)", "Sent (1)"]);
+    await expect(filter.getByRole("button")).toHaveText(["Open (0)", "All unsent (1)", "Resolved (1)", "Sent (1)"]);
     // A resolved thread does not make Open claim that the sent thread is resolved too.
     const openEmpty = page.locator(".as-inspector-empty")
       .filter({hasText: "No open comments. 1 comment is with studio."});
     await expect(openEmpty).toBeVisible();
     await expect(page.getByText("All comments on this version are resolved.")).toHaveCount(0);
     await openEmpty.getByRole("button", {name: "View sent"}).click();
-    await expect(filter).toHaveValue("sent");
+    await expect(view("Sent")).toHaveAttribute("aria-pressed", "true");
     await expect(card).toBeVisible();
-    await filter.selectOption("open");
-    await filter.press("a");
-    await expect(filter).toHaveValue("all");
+    await view("All unsent").press("Enter");
+    await expect(view("All unsent")).toHaveAttribute("aria-pressed", "true");
     await expect(heading).toBeVisible();
     await expect(card).toHaveCount(0);
-    // These are separate native searches. Rapid presses form one prefix
-    // in WebKit and Firefox, independent of the page's simulated clock.
-    const nativeSearchInterval = 1_200;
-    await filter.press("Tab");
-    await page.waitForTimeout(nativeSearchInterval);
-    await filter.press("r");
-    await expect(filter).toHaveValue("resolved");
+    await view("Resolved").press("Enter");
+    await expect(view("Resolved")).toHaveAttribute("aria-pressed", "true");
     await heading.getByRole("button", {name: "Reopen"}).click();
-    await expect(filter.locator("option")).toHaveText(["Open (1)", "All unsent (1)", "Resolved (0)", "Sent (1)"]);
-    await page.waitForTimeout(nativeSearchInterval);
-    await filter.press("s");
-    await expect(filter).toHaveValue("sent");
+    await expect(filter.getByRole("button")).toHaveText(["Open (1)", "All unsent (1)", "Resolved (0)", "Sent (1)"]);
+    // Resolving the last open comment by keyboard leaves focus on the pressed
+    // Open segment; pressing it again keeps the resolution's Undo.
+    await view("Open").press("Enter");
+    await expect(view("Open")).toHaveAttribute("aria-pressed", "true");
+    // Frames advance only on request here, so a Tab right after the frame
+    // that moves focus cannot be overridden by a later one.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+    await heading.getByRole("button", {name: "Resolve"}).press("Enter");
+    const resolution = page.locator(".as-resolution");
+    await expect(resolution.getByText("Comment resolved")).toBeVisible();
+    await page.clock.runFor(16);
+    await expect(view("Open")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await page.clock.runFor(100);
+    await expect(view("All unsent")).toBeFocused();
+    await page.clock.resume();
+    await page.keyboard.press("Shift+Tab");
+    await expect(view("Open")).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(resolution.getByText("Comment resolved")).toBeVisible();
+    await expect(view("Open")).toHaveAttribute("aria-pressed", "true");
+    // The segments are consecutive stops in keyboard order.
+    await page.keyboard.press("Tab");
+    await expect(view("All unsent")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(view("Resolved")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(view("Sent")).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(view("Resolved")).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(view("All unsent")).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(view("Open")).toBeFocused();
+    await expect(resolution.getByText("Comment resolved")).toBeVisible();
+    await resolution.getByRole("button", {name: "Undo"}).click();
+    await expect(heading).toBeVisible();
+    await expect(filter.getByRole("button")).toHaveText(["Open (1)", "All unsent (1)", "Resolved (0)", "Sent (1)"]);
+    await view("Sent").press("Enter");
+    await expect(view("Sent")).toHaveAttribute("aria-pressed", "true");
     await expect(card.getByText("Queued", {exact: true})).toBeVisible();
     const pending = await claim();
     await page.getByRole("button", {name: "Reload"}).click();
@@ -513,10 +550,25 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
     await expect(page.getByText(/Too late to undo/u)).toBeVisible();
     await expect(card.getByText("Delivered", {exact: true})).toBeVisible();
     await expect(cancel).toHaveCount(0);
+    // The agent answers, then disconnects. Sent still names the reply's
+    // recorded author; it offers no Resolve, so the cue only reports it.
+    const answer = await createReplyOverApi(fixture, {
+      artifactId: body.artifact.id, body: "Map checked.", idempotencyKey: "send-receipt-answer",
+      threadId: item.id, token: agent.token,
+    });
+    expect(answer.author.principalKind).toBe("service");
+    await expect(page.getByText("1 connected", {exact: true})).toBeVisible();
+    expect((await agent.client.fetch(`/api/v1/agents/${agent.agentId}/disconnect`, {method: "POST"})).status).toBe(204);
+    await page.getByRole("button", {name: "Reload"}).click();
+    // Presence must clear first, so the cue cannot lean on a stale agent row.
+    await expect(page.getByText("1 connected", {exact: true})).toHaveCount(0);
+    await expect(card.getByText("Map checked.", {exact: true})).toBeVisible();
+    await expect(card.locator(".as-comment-card__state")).toHaveText(`${answer.author.displayName} replied`);
     await owner.setThreadState(body, item.id, "resolved");
     await page.getByRole("button", {name: "Reload"}).click();
     await expect(card.getByText("Addressed", {exact: true})).toBeVisible();
     await expect(cancel).toHaveCount(0);
+    await expect(card.locator(".as-comment-card__state")).toHaveCount(0);
     expect(new URL(page.url()).searchParams.get("version")).toBe(body.version.id);
   } finally {
     await stopSendFixture(fixture);
@@ -567,10 +619,11 @@ test("SND-001-B SND-001-F: an empty Open filter waits for sent comments and coun
     });
     await page.clock.install();
     await page.goto(url.href);
-    const filter = page.getByRole("combobox", {name: "Comment filter"});
+    const filter = page.getByRole("group", {name: "Comment filter"});
+    const segment = (name: string) => filter.getByRole("button", {name: new RegExp(`^${name} \\(`, "u")});
     const empty = page.locator(".as-inspector-empty");
     const viewSent = empty.getByRole("button", {name: "View sent"});
-    await expect(filter.locator("option")).toHaveText(["Open (0)", "All unsent (1)", "Resolved (1)", "Sent (0)"]);
+    await expect(filter.getByRole("button")).toHaveText(["Open (0)", "All unsent (1)", "Resolved (1)", "Sent (0)"]);
     await expect(empty).toHaveText("No open comments on this version.");
     await expect(page.getByText("All comments on this version are resolved.")).toHaveCount(0);
     const failed = page.waitForEvent("requestfailed", (request) => sentRequest(new URL(request.url())));
@@ -586,7 +639,7 @@ test("SND-001-B SND-001-F: an empty Open filter waits for sent comments and coun
       );
     }).toPass({timeout: 15_000});
     await viewSent.click();
-    await expect(filter).toHaveValue("sent");
+    await expect(segment("Sent")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("article")).toHaveCount(4);
 
     const delivered = await Promise.all([pi, east, west].map(async (agent) => {
@@ -598,7 +651,7 @@ test("SND-001-B SND-001-F: an empty Open filter waits for sent comments and coun
     expect(delivered).toEqual([200, 200, 200]);
     await page.getByRole("button", {name: "Reload"}).click();
     await expect(page.getByText("Delivered", {exact: true})).toHaveCount(4);
-    await filter.selectOption("open");
+    await segment("Open").click();
     // Once a recipient leaves presence, a short id still tells it apart.
     expect((await east.client.fetch(`/api/v1/agents/${east.agentId}/disconnect`, {method: "POST"})).status).toBe(204);
     // Nothing can be canceled now, but Open still counts delivered comments,

@@ -12,6 +12,7 @@ Use these guides to install, connect, operate, and extend Artifact Server.
 - [Agent bridge protocol](./agent-bridge-protocol.md)
 - [Command-line interface](./cli.md)
 - [Review mode](./review-mode.md)
+- [Fork design: the October layer](./fork-design.md)
 - [Cloudflare Artifacts integration status](./cloudflare-artifacts.md)
 - [Security](../SECURITY.md)
 

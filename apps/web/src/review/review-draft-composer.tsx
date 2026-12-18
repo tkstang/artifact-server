@@ -47,6 +47,13 @@ export function ReviewDraftComposer({
         >
           {reply ? null : <HugeiconsIcon aria-hidden="true" icon={CommentAdd01Icon} size={18} strokeWidth={1.6} />}
           {body.trim() === "" ? label : resume}
+          {/* Fork (October design): the resting composer reads as a labelled
+              field; the prompt is decoration, the label is the name. */}
+          {reply ? null : (
+            <span aria-hidden="true" className="as-comments__start-field">
+              {body.trim() === "" ? "Comment on the whole document…" : body}
+            </span>
+          )}
           {shortcut ? <kbd aria-hidden="true">C</kbd> : null}
         </button>
       ) : (

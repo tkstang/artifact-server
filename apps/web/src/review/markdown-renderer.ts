@@ -4,6 +4,7 @@ import {Marked, Renderer, type Token, type Tokens} from "marked";
 import {openDiagramSandbox, type DiagramSandbox} from "./diagram-sandbox-client.ts";
 import {diagramBudgetErrorName, diagramTextLimit} from "./diagram-sandbox-protocol.ts";
 import {markdownDocumentScript, markdownDocumentStyle} from "./markdown-document-style.ts";
+import {octoberMarkdownStyle} from "./october/markdown-paper.ts";
 import {markdownHeadingId} from "./markdown-headings.ts";
 import {highlightCode, supportedLanguage} from "./markdown-highlighter.ts";
 import {markdownBlockAttribute} from "./markdown-source.ts";
@@ -295,7 +296,7 @@ export async function renderMarkdownDocument(source: string, options: MarkdownRe
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="plannotator-theme" content="host">
 <title>Markdown document</title>
-<style>${markdownDocumentStyle()}</style>
+<style>${markdownDocumentStyle()}${octoberMarkdownStyle()}</style>
 <script>${markdownDocumentScript()}</script>
 </head>
 <body><main class="markdown-body">${body}</main></body>

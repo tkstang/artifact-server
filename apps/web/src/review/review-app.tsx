@@ -54,7 +54,7 @@ import {
   type Project,
   type Session,
 } from "@/api/client";
-import {accessSettingLabel} from "@/lib/presentation";
+import {accessSettingLabel, formatRelativeTime, formatTimestamp} from "@/lib/presentation";
 import {CatalogBrowser, InlineState} from "./review-catalog.tsx";
 import {useArtifactCatalog} from "./use-artifact-catalog.ts";
 import artifactServerAnimationUrl from "./assets/artifact-server.svg";
@@ -1606,6 +1606,10 @@ function ArtifactReview({
                     />
                     {accessSettingLabel(details.artifact.accessSetting)}
                   </span>
+                  {/* Fork (October design): when this version was saved. */}
+                  <span className="as-preview-header__saved" title={formatTimestamp(selectedVersion.version.createdAt)}>
+                    Saved {formatRelativeTime(selectedVersion.version.createdAt, Date.now())}
+                  </span>
                 </>
               ) : null}
             </div>
@@ -1793,6 +1797,13 @@ function ArtifactReview({
               </IconButton>
             </div>
             <div className="as-preview-footer__status">
+              {/* Fork (October design): which version and how many files. */}
+              {selectedVersion === null || versions.length === 0 ? null : (
+                <span className="as-preview-footer__version">
+                  Version {selectedVersion.version.number} of {versions.length}
+                  {" · "}{selectedVersion.manifest.entries.length} {selectedVersion.manifest.entries.length === 1 ? "file" : "files"}
+                </span>
+              )}
               <IconButton
                 disabled={comments.loading || selectedVersion === null}
                 label={comments.loading ? "Loading…" : "Reload"}
