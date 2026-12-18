@@ -274,11 +274,31 @@ test("CMT-015-B CMT-015-F: an empty project offers its publish command and keeps
     await expect(empty.getByText("No artifacts yet")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.dataset["inspectorSeen"] ?? "never")).toBe("never");
     await expect(inspector).toHaveCount(0);
+    await page.unroute(/\/api\/v1\/artifacts\?/u);
 
-    // The first publication reopens it on the next refresh.
+    // The canvas repeats the publish line only while the catalog shows the steps.
+    const hint = page.getByText("Nothing is published here yet.", {exact: false});
+    await page.route(/\/api\/v1\/artifacts\?/u, (route) => route.fulfill({
+      json: {error: {code: "RETRY", message: "Catalog connection lost."}}, status: 503,
+    }), {times: 1});
+    await refresh.click();
+    await expect(rail.getByRole("alert")).toContainText("Catalog connection lost.");
+    await expect(hint).toHaveCount(0);
+    await expect(inspector).toHaveCount(0);
+    await rail.getByRole("button", {name: "Retry"}).click();
+    await expect(empty.getByText("No artifacts yet")).toBeVisible();
+    await expect(hint).toBeVisible();
+
+    // The first publication reopens it on the next unfiltered refresh, and a
+    // search that leaves it out never claims the project is empty.
     await publishNew(server, fixture.installation, {
       accessSetting: "account_required", content: "<h1>First</h1>", idempotencyKey: "empty-catalog-first", name: "First",
     });
+    const search = rail.getByRole("searchbox");
+    await search.fill("Missing");
+    await expect(rail.getByText("No matching artifacts")).toBeVisible();
+    await expect(hint).toHaveCount(0);
+    await search.fill("");
     await refresh.click();
     await expect(rail.getByRole("button", {name: /First/u})).toBeVisible();
     await expect(inspector).toBeVisible();

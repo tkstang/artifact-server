@@ -486,7 +486,7 @@ function ArtifactReview({
   // Fork (October design): an empty project says so once, in the catalog.
   // The canvas stays quiet and the docked inspector steps aside until a
   // load finds the first artifact.
-  const projectEmpty = useEmptyProject({
+  const emptyCanvas = useEmptyProject({
     catalog, inspectorDockable, inspectorOpen, projectId, selectedArtifactId, setInspectorOpen,
   });
 
@@ -1665,7 +1665,7 @@ function ArtifactReview({
               <div className="as-preview-error" role="alert">{detailError.message}</div>
             )}
             {selectedArtifactId === null ? (
-              projectEmpty ? (
+              emptyCanvas === "publish" ? (
                 // Fork (October design): the catalog carries the publish steps.
                 <p className="as-preview-empty-hint">
                   Nothing is published here yet.{" "}
@@ -1690,7 +1690,7 @@ function ArtifactReview({
                     </button>
                   )}
                 </p>
-              ) : <PreviewWelcome />
+              ) : emptyCanvas === "quiet" ? null : <PreviewWelcome />
             ) : detailLoading && details === null ? (
               <PreviewWelcome description="Loading artifact metadata and immutable history." title="Reading artifact" />
             ) : detailError !== null && selectedVersion === null ? (

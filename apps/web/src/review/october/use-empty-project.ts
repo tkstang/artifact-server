@@ -17,7 +17,16 @@ interface CatalogState {
  * dock this rule closed comes back, once a project with an artifact is
  * shown: the empty project's first publication, or a switch to a populated
  * project. A dock the person closed stays closed, and opening it by hand
- * while the project is empty cancels the pending reopen. */
+ * while the project is empty cancels the pending reopen.
+ *
+ * The canvas follows what the catalog is showing right now, not the held
+ * answer: "publish" only while it shows the publish steps (a finished,
+ * successful, unfiltered load that found nothing), "quiet" while a known
+ * empty project reloads, and "welcome" otherwise, so a failed refresh or
+ * a search never leaves stale publishing instructions on the canvas. */
+export type EmptyCanvas = "publish" | "quiet" | "welcome";
+
+/** See EmptyCanvas above for the canvas states. */
 export function useEmptyProject({
   catalog, inspectorDockable, inspectorOpen, projectId, selectedArtifactId, setInspectorOpen,
 }: {
@@ -27,7 +36,7 @@ export function useEmptyProject({
   readonly projectId: string;
   readonly selectedArtifactId: string | null;
   readonly setInspectorOpen: (open: boolean) => void;
-}): boolean {
+}): EmptyCanvas {
   const {constrained, error, items, loading} = catalog;
   const [answer, setAnswer] = useState<{readonly empty: boolean; readonly projectId: string} | null>(null);
   const wasLoading = useRef(loading);
@@ -60,5 +69,9 @@ export function useEmptyProject({
       setInspectorOpen(true);
     }
   }, [empty, hasArtifact, inspectorDockable, inspectorOpen, setInspectorOpen]);
-  return empty;
+  if (projectId === "" || selectedArtifactId !== null || error !== null) return "welcome";
+  // The held answer must agree, so the line does not flash in the frame
+  // after a project switch, before the new project's load starts.
+  if (known === true && !loading && !constrained && items.length === 0) return "publish";
+  return empty && loading && !constrained ? "quiet" : "welcome";
 }
