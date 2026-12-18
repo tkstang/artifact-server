@@ -1131,6 +1131,7 @@ test.describe("Artifact Server frontend MVP", () => {
       await expect(share.getByRole("heading", {name: "Share fixture"})).toBeVisible();
       await expect(share.getByRole("heading", {name: "Review version 1"})).toBeVisible();
       await expect(share.getByRole("textbox", {name: "Review link"})).toHaveValue(exactReviewLink.toString());
+      await share.getByRole("button", {name: "More ways to share"}).click();
       await expect(share.getByRole("textbox", {name: "latest link"})).toHaveValue(published.body.links.artifact);
       await expect(share.getByText(
         "Opens the discussion for people with server access.",
@@ -1218,6 +1219,7 @@ test.describe("Artifact Server frontend MVP", () => {
       await focusShare.click();
       await expect(share.getByRole("heading", {name: "Share fixture"})).toBeVisible();
       await expect(share.getByRole("textbox", {name: "Review link"})).toHaveValue(exactReviewLink.toString());
+      await share.getByRole("button", {name: "More ways to share"}).click();
       await expect(share.getByRole("textbox", {name: "raw link"})).toHaveValue(published.body.links.version);
       await expect(share.getByRole("textbox", {name: "raw link"})).not.toHaveValue(latest.body.links.version);
       await share.getByRole("button", {name: "Close Share"}).click();

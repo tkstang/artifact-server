@@ -1,7 +1,9 @@
 import {
+  ArrowDown01Icon,
   ArrowLeft01Icon,
   ArrowRight01Icon,
   Cancel01Icon,
+  File01Icon,
   Globe02Icon,
   SecurityLockIcon,
   Share01Icon,
@@ -40,6 +42,9 @@ export function ReviewShareControl({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [mode, setMode] = useState(initialMode);
+  // Fork (October design): the latest, raw and agent options wait under
+  // "More ways to share" so the pinned Review link leads.
+  const [moreOpen, setMoreOpen] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const backTo = useRef<"agents" | "access" | null>(null);
   const manage = useRef<HTMLButtonElement>(null);
@@ -49,6 +54,7 @@ export function ReviewShareControl({
     if (busy && !next) return;
     if (next) {
       backTo.current = null;
+      setMoreOpen(false);
       setScreen("overview");
       setNotice(null);
       setMode(supportsMode ? initialMode : null);
@@ -117,11 +123,16 @@ export function ReviewShareControl({
                     <HugeiconsIcon aria-hidden="true" icon={ArrowLeft01Icon} strokeWidth={1.8} />
                   </button>
                 )}
+                {overview ? (
+                  <span aria-hidden="true" className="as-share-popover__icon">
+                    <HugeiconsIcon icon={File01Icon} size={16} strokeWidth={1.8} />
+                  </span>
+                ) : null}
                 <div>
                   <h2 ref={heading} tabIndex={-1}>
                     {overview ? details.artifact.name : screen === "access" ? "Artifact access" : "Review with an agent"}
                   </h2>
-                  {overview ? null : <p>{details.artifact.name}</p>}
+                  <p>{overview ? `Exact version · v${selectedVersion.version.number}` : details.artifact.name}</p>
                 </div>
                 <Popover.Close aria-label="Close Share" className="as-icon-button" disabled={busy}>
                   <HugeiconsIcon aria-hidden="true" icon={Cancel01Icon} strokeWidth={1.8} />
@@ -154,15 +165,7 @@ export function ReviewShareControl({
                     ) : null}
                     <CopyField action="Copy Review link" label="Review link" primary value={reviewLink} />
                   </section>
-                  <section className="as-share-files">
-                    <header>
-                      <h3>Without comments</h3>
-                      {canManageAccess ? (
-                        <button className="as-button" onClick={() => openScreen("access")} ref={manage} type="button">
-                          Manage access
-                        </button>
-                      ) : null}
-                    </header>
+                  <div className="as-share-access-summary">
                     <p className="as-share-audience">
                       <HugeiconsIcon aria-hidden="true" icon={isPublic ? Globe02Icon : SecurityLockIcon} size={15} />
                       {isPublic
@@ -171,33 +174,58 @@ export function ReviewShareControl({
                           ? "Restricted files. Only the owner and installation administrators have access."
                           : "Signed-in members can open these files from Review."}
                     </p>
-                    {notice === null ? null : (
-                      <p className="as-share-message" data-tone="notice" role="status">{notice}</p>
-                    )}
-                    <div>
-                      <h4>Latest release</h4>
-                      <p>Follows the current release, now v{release.version.number} · {release.manifest.entryPath}</p>
-                      {isPublic ? null : <p>This link works only while the release is public.</p>}
-                      <CopyField label="latest link" value={details.links.artifact} />
+                    {canManageAccess ? (
+                      <button className="as-button" onClick={() => openScreen("access")} ref={manage} type="button">
+                        Manage access
+                      </button>
+                    ) : null}
+                  </div>
+                  {notice === null ? null : (
+                    <p className="as-share-message" data-tone="notice" role="status">{notice}</p>
+                  )}
+                  <div className="as-share-more">
+                    <button
+                      aria-controls="as-share-more-panel"
+                      aria-expanded={moreOpen}
+                      className="as-share-more__toggle"
+                      onClick={() => setMoreOpen((current) => !current)}
+                      type="button"
+                    >
+                      <HugeiconsIcon aria-hidden="true" icon={moreOpen ? ArrowDown01Icon : ArrowRight01Icon} size={15} />
+                      More ways to share
+                    </button>
+                    <div hidden={!moreOpen} id="as-share-more-panel">
+                      <section className="as-share-files">
+                        <h3>Without comments</h3>
+                        <div>
+                          <h4>Latest release</h4>
+                          <p>Follows the current release, now v{release.version.number} · {release.manifest.entryPath}</p>
+                          {isPublic ? null : <p>This link works only while the release is public.</p>}
+                          <CopyField label="latest link" value={details.links.artifact} />
+                        </div>
+                        <div>
+                          <h4>Raw version {selectedVersion.version.number}</h4>
+                          <p>
+                            {isCurrent && isPublic ? "Public while current" : restricted ? "Restricted" : "Private"} · {selectedVersion.manifest.entryPath}
+                          </p>
+                          {isPublic && isCurrent ? null : <p>Open raw from Review first to authorize this browser.</p>}
+                          <CopyField label="raw link" value={selectedVersion.links.version} />
+                        </div>
+                      </section>
+                      <button
+                        className="as-share-agents"
+                        onClick={() => openScreen("agents")}
+                        ref={agents}
+                        type="button"
+                      >
+                        Review with an agent
+                        <HugeiconsIcon aria-hidden="true" icon={ArrowRight01Icon} size={17} />
+                      </button>
                     </div>
-                    <div>
-                      <h4>Raw version {selectedVersion.version.number}</h4>
-                      <p>
-                        {isCurrent && isPublic ? "Public while current" : restricted ? "Restricted" : "Private"} · {selectedVersion.manifest.entryPath}
-                      </p>
-                      {isPublic && isCurrent ? null : <p>Open raw from Review first to authorize this browser.</p>}
-                      <CopyField label="raw link" value={selectedVersion.links.version} />
-                    </div>
-                  </section>
-                  <button
-                    className="as-share-agents"
-                    onClick={() => openScreen("agents")}
-                    ref={agents}
-                    type="button"
-                  >
-                    Review with an agent
-                    <HugeiconsIcon aria-hidden="true" icon={ArrowRight01Icon} size={17} />
-                  </button>
+                  </div>
+                  <p className="as-share-popover__footer">
+                    This Review link stays pinned to v{selectedVersion.version.number}.
+                  </p>
                 </div>
               ) : screen === "agents" ? (
                 <AgentReview
