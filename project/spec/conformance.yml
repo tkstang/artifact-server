@@ -2766,7 +2766,7 @@ requirements:
         tests: [CMT-015-B, CMT-015-F]
         result: pass
         run: project/evidence/cmt-015-focus-identity-browser.json
-        recorded_at: "2026-12-18T02:23:11.935Z"
+        recorded_at: "2026-12-18T02:33:05.567Z"
 
   # Fork-local requirement (tkstang/artifact-server); not part of upstream.
   - id: THM-001

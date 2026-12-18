@@ -127,7 +127,12 @@ test("CMT-015-B: the full-screen bar names the artifact and exact version, marks
       const tree = await sheet.ariaSnapshot();
       expect(tree).toContain(name);
       expect(tree).toContain(label);
-      expect((await bar.boundingBox())?.height).toBe(44);
+      await expect(title).toBeHidden();
+      const controls = await bar.getByRole("button").all();
+      expect(controls.length).toBeGreaterThan(0);
+      const rows = await Promise.all(controls.map((control) =>
+        control.evaluate((element) => element.getBoundingClientRect().top)));
+      expect(new Set(rows).size).toBe(1);
       await sheet.getByRole("button", {name: "Close comments"}).click();
       await expect(sheet).toBeHidden();
     };

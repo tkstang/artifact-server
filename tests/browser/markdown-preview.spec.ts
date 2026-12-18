@@ -311,6 +311,7 @@ test.describe("Native Markdown review", () => {
         fixture.page.getByRole("button", {name: "Exit full screen"}),
       ];
       const dock = fixture.page.locator(".as-focus-controls-dock");
+      const fileLabel = fixture.page.getByText(/\.md · /u);
       const checkTabs = async (width: number): Promise<void> => {
         await fixture.page.setViewportSize({width, height: 800});
         await expect.poll(async () => (await sourceTab.boundingBox())?.y).toBeLessThan(16);
@@ -318,11 +319,13 @@ test.describe("Native Markdown review", () => {
         if (width <= 1088) await fixture.page.getByRole("button", {name: "More"}).click();
         await fixture.page.getByRole("button", {name: "Hide viewer controls"}).click();
         await expect(dock).toHaveAttribute("data-collapsed", "true");
+        await expect(fileLabel).toBeVisible();
         const [items, controls] = await Promise.all([
-          Promise.all([sourceTab, previewTab, fixture.page.getByText(/\.md · /u)].map((item) => item.boundingBox())),
+          Promise.all([sourceTab, previewTab, fileLabel].map((item) => item.boundingBox())),
           Promise.all(hiddenControls.map((control) => control.boundingBox())),
         ]);
         for (const item of items) {
+          expect(item).not.toBeNull();
           for (const control of controls) {
             const overlaps = item !== null && control !== null
               && item.x < control.x + control.width && control.x < item.x + item.width

@@ -1641,8 +1641,13 @@ select:focus-visible {
 }
 
 @media (min-width: 68.001rem) {
+  /* The cap moves with the dock, so opening or closing comments never pushes
+     a long title past the panel edge mid-animation. */
   .as-focus-controls-dock {
     max-width: calc(100% - 1.5rem);
+    transition:
+      transform 270ms cubic-bezier(0.32, 0.72, 0, 1),
+      max-width 270ms cubic-bezier(0.32, 0.72, 0, 1);
   }
 
   .as-focus-controls-dock[data-comments-open="true"] {
