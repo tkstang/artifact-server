@@ -23,14 +23,14 @@ Most of the look lives in files the fork owns. Upstream components and `review.c
 
 Each change has a `Fork (October design)` comment.
 
-- `review-comments.tsx`: the filter is a row of segments with counts (**Open**, **All unsent**, **Resolved**, **Sent**) instead of a select and a separate **Sent** button. The whole-document composer sits under the filters. Cards show the avatar and, when an agent's reply is the latest on an open thread, "‹agent› replied — check it and resolve".
+- `review-comments.tsx`: the filter is a row of segments with counts (**Open**, **All unsent**, **Resolved**, **Sent**) instead of a select and a separate **Sent** button. The whole-document composer sits under the filters. Cards show the avatar and, when the latest reply on an open thread was written by an agent, "‹reply author› replied", followed by "— check it and resolve" where the card offers **Resolve**. The agent rule is `isAgentAuthor` in `review-author.tsx`, shared with the Agent tag.
 - `review-reply.tsx`: replies show the avatar.
 - `review-draft-composer.tsx`: the closed composer shows a "Comment on the whole document…" field. Its accessible name is still **Add a comment**.
 - `review-app.tsx`: the header shows "Saved ‹time› ago" and the footer shows "Version ‹n› of ‹m› · ‹k› files".
 
 ## Rules for keeping it working
 
-- Keep compact October sizes to fine pointers. Upstream gives coarse pointers 44px targets, and `shell.css` and `comments.css` restore them for every control they shrink.
+- Keep compact October sizes to fine pointers. Upstream gives coarse pointers 44px targets. `shell.css` and `comments.css` restore 44px under a coarse pointer for each control whose minimum they lower: the version switch, inspector tabs, History toggles, focus-options menu items, filter segments, card actions, the reply trigger and the quoted anchor. Artifact cards and the whole-document field drop their minimum but stay taller than 44px through their content. Add a coarse-pointer rule when you lower another control's minimum.
 - Leave a card's background colour without a transition. A fade between themes is caught by axe as low contrast mid-transition.
 - Keep themed surfaces themed. Tests check that a surface such as the selection composer changes colour with the theme, so use `var(--as-surface)` rather than `transparent`.
 - Leave accessible names and visible labels that tests read unchanged: version labels such as `v3`, the catalog position `10 / 11`, presence copy and the filter names.
