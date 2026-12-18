@@ -397,9 +397,10 @@
   }
 }
 
-/* Touch: the compact October sizes above apply to fine pointers only. A
-   coarse pointer keeps upstream's 44px targets. */
-@media (pointer: coarse) {
+/* Touch: the compact October sizes above apply to fine pointers only. Any
+   coarse pointer, including a touchscreen beside a mouse, keeps upstream's
+   44px targets. */
+@media (any-pointer: coarse) {
   .as-version-switch,
   .as-tab,
   .as-history-view > button,

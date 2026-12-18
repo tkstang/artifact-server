@@ -30,7 +30,7 @@ Each change has a `Fork (October design)` comment.
 
 ## Rules for keeping it working
 
-- Keep compact October sizes to fine pointers. Upstream gives coarse pointers 44px targets. `shell.css` and `comments.css` restore 44px under a coarse pointer for each control whose minimum they lower: the version switch, inspector tabs, History toggles, focus-options menu items, filter segments, card actions, the reply trigger and the quoted anchor. Artifact cards and the whole-document field drop their minimum but stay taller than 44px through their content. Add a coarse-pointer rule when you lower another control's minimum.
+- Keep compact October sizes to fine pointers. Upstream gives coarse pointers 44px targets. `shell.css` and `comments.css` restore 44px under `any-pointer: coarse` (so a touchscreen beside a mouse counts) for each control whose minimum they lower: the version switch, inspector tabs, History toggles, focus-options menu items, filter segments, card actions, the reply trigger and the quoted anchor. Artifact cards and the whole-document field drop their minimum but stay taller than 44px through their content. Add a coarse-pointer rule when you lower another control's minimum.
 - Leave a card's background colour without a transition. A fade between themes is caught by axe as low contrast mid-transition.
 - Keep themed surfaces themed. Tests check that a surface such as the selection composer changes colour with the theme, so use `var(--as-surface)` rather than `transparent`.
 - Leave accessible names and visible labels that tests read unchanged: version labels such as `v3`, the catalog position `10 / 11`, presence copy and the filter names.

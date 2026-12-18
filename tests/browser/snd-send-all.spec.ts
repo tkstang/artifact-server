@@ -416,7 +416,7 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
       ...subject, body: "Check the heading.", idempotencyKey: "send-receipt-second",
     });
     const agent = await connectAgent(fixture, {
-      capabilities: ["artifact:read", "comment:write"], key: "send-receipt-key", name: "studio",
+      capabilities: ["comment:write"], key: "send-receipt-key", name: "studio",
     });
     const owner = new ApiClient(fixture.server, fixture.installation.apiToken);
     const claim = async () => {
@@ -537,8 +537,11 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
       threadId: item.id, token: agent.token,
     });
     expect(answer.author.principalKind).toBe("service");
+    await expect(page.getByText("1 connected", {exact: true})).toBeVisible();
     expect((await agent.client.fetch(`/api/v1/agents/${agent.agentId}/disconnect`, {method: "POST"})).status).toBe(204);
     await page.getByRole("button", {name: "Reload"}).click();
+    // Presence must clear first, so the cue cannot lean on a stale agent row.
+    await expect(page.getByText("1 connected", {exact: true})).toHaveCount(0);
     await expect(card.getByText("Map checked.", {exact: true})).toBeVisible();
     await expect(card.locator(".as-comment-card__state")).toHaveText(`${answer.author.displayName} replied`);
     await owner.setThreadState(body, item.id, "resolved");
