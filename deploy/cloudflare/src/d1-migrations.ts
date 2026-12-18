@@ -8,7 +8,7 @@ import {defaultGitHistoryMaximumCopiedFiles} from
   "../../../src/git-history/git-history-capability.js";
 
 /** D1 schema revision required by the Cloudflare runtime. */
-export const requiredD1SchemaVersion = 12;
+export const requiredD1SchemaVersion = 13;
 
 /** SQL literal list of every action kind the ledger accepts. */
 const actionKindList = [
@@ -626,6 +626,7 @@ export async function migrateD1(
     // flag that is already there; the owner migration adds what is missing.
     await addArtifactReviewModeIfMissing(database);
     await addArtifactOwnerIfMissing(database);
+    await addCommentRegisteredAgentIfMissing(database);
   }
   await database.batch([
     database.prepare(`
@@ -645,6 +646,30 @@ export async function migrateD1(
       new Date(0).toISOString(),
     ),
   ]);
+}
+
+/**
+ * Record whether each comment's writer held a registered agent (ATG-001).
+ * Comments written before this revision keep 0: whether their writer was a
+ * registered agent was never captured, and it cannot be recovered.
+ */
+async function addCommentRegisteredAgentIfMissing(
+  database: D1Database,
+): Promise<void> {
+  const tables = ["comment_threads", "comment_replies"] as const;
+  const checked = await Promise.all(tables.map(async (table) => ({
+    missing: !hasColumn(
+      await database.prepare(`PRAGMA table_info(${table})`).all<{name: string}>(),
+      "author_registered_agent",
+    ),
+    table,
+  })));
+  const statements = checked
+    .filter(({missing}) => missing)
+    .map(({table}) => database.prepare(
+      `ALTER TABLE ${table} ADD COLUMN author_registered_agent INTEGER NOT NULL DEFAULT 0 CHECK (author_registered_agent IN (0, 1))`,
+    ));
+  if (statements.length > 0) await database.batch(statements);
 }
 
 /** Give staged uploads a nullable grant digest; older uploads keep none. */

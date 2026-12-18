@@ -46,7 +46,7 @@ import {
   type ArtifactState,
   type ArtifactTombstone,
   type ArtifactVersion,
-  type CommentAuthor,
+  type CommentWriter,
   type CommentReplyCreation,
   type CommentReplyRecord,
   type CommentThreadClearing,
@@ -417,6 +417,7 @@ const commentThreadRowSchema = z.object({
   authorDisplayName: z.string(),
   authorPrincipalId: z.string(),
   authorPrincipalKind: commentPrincipalKindSchema,
+  authorRegisteredAgent: z.boolean(),
   body: z.string(),
   createdAt: z.string(),
   id: z.string(),
@@ -438,6 +439,7 @@ const commentReplyRowSchema = z.object({
   authorDisplayName: z.string(),
   authorPrincipalId: z.string(),
   authorPrincipalKind: commentPrincipalKindSchema,
+  authorRegisteredAgent: z.boolean(),
   body: z.string(),
   createdAt: z.string(),
   id: z.string(),
@@ -2460,8 +2462,8 @@ export class PostgresArtifactRepository implements
           installation_id, project_id, id, artifact_id, version_id, path,
           anchor_json, body, state, author_principal_id,
           author_principal_kind, author_display_name,
-          author_authorized_by_principal_id, resolved_at,
-          resolved_by_principal_id, resolved_by_principal_kind,
+          author_authorized_by_principal_id, author_registered_agent,
+          resolved_at, resolved_by_principal_id, resolved_by_principal_kind,
           resolved_by_display_name, resolved_by_authorized_by_principal_id,
           idempotency_key, created_at, updated_at
         ) VALUES (
@@ -2471,6 +2473,7 @@ export class PostgresArtifactRepository implements
           ${command.author.principalId}, ${command.author.principalKind},
           ${command.author.displayName},
           ${command.author.authorizedByPrincipalId},
+          ${command.author.registeredAgent},
           NULL, NULL, NULL, NULL, NULL,
           ${command.idempotencyKey}, ${command.createdAt}, ${command.createdAt}
         )`;
@@ -2787,12 +2790,12 @@ export class PostgresArtifactRepository implements
           `INSERT INTO comment_replies (
             installation_id, project_id, id, thread_id, body,
             author_principal_id, author_principal_kind, author_display_name,
-            author_authorized_by_principal_id, idempotency_key,
-            created_at, updated_at
+            author_authorized_by_principal_id, author_registered_agent,
+            idempotency_key, created_at, updated_at
           )
           SELECT thread.installation_id, thread.project_id, $2::text, thread.id,
-            $3::text, $4::text, $5::text, $6::text, $7::text, $8::text,
-            $9::text, $9::text
+            $3::text, $4::text, $5::text, $6::text, $7::text, $13::boolean,
+            $8::text, $9::text, $9::text
           FROM comment_threads thread
           WHERE thread.installation_id = $1 AND thread.id = $10
             AND thread.project_id = $11 AND thread.artifact_id = $12
@@ -2811,6 +2814,7 @@ export class PostgresArtifactRepository implements
             command.threadId,
             command.projectId,
             command.artifactId,
+            command.author.registeredAgent,
           ],
         );
         const thread = yield* this.#readThreadRowOrNull(
@@ -2998,6 +3002,24 @@ export class PostgresArtifactRepository implements
       const sql = yield* SqlClient;
       yield* sql`DELETE FROM registered_agents
         WHERE installation_id = ${installationId} AND id = ${agentId}`;
+    }));
+  }
+
+  async principalHasRegisteredAgent(
+    installationId: string,
+    principalId: string,
+    now: string,
+  ): Promise<boolean> {
+    this.#assertInstallationScope(installationId);
+    const retainedSince = isoBefore(now, registeredAgentRetentionMilliseconds);
+    return this.#database.run(Effect.gen(function*() {
+      const sql = yield* SqlClient;
+      const rows = yield* sql`SELECT 1 AS present FROM registered_agents
+        WHERE installation_id = ${installationId}
+          AND principal_id = ${principalId}
+          AND last_seen_at >= ${retainedSince}
+        LIMIT 1`;
+      return rows.length > 0;
     }));
   }
 
@@ -4814,6 +4836,7 @@ const commentThreadColumns = `SELECT
     thread.author_principal_kind AS "authorPrincipalKind",
     thread.author_display_name AS "authorDisplayName",
     thread.author_authorized_by_principal_id AS "authorAuthorizedByPrincipalId",
+    thread.author_registered_agent AS "authorRegisteredAgent",
     thread.resolved_at AS "resolvedAt",
     thread.resolved_by_principal_id AS "resolvedByPrincipalId",
     thread.resolved_by_principal_kind AS "resolvedByPrincipalKind",
@@ -4836,6 +4859,7 @@ const commentReplyColumns = `SELECT
     reply.author_principal_kind AS "authorPrincipalKind",
     reply.author_display_name AS "authorDisplayName",
     reply.author_authorized_by_principal_id AS "authorAuthorizedByPrincipalId",
+    reply.author_registered_agent AS "authorRegisteredAgent",
     reply.created_at AS "createdAt",
     reply.updated_at AS "updatedAt"
   FROM comment_replies reply`;
@@ -4900,12 +4924,13 @@ function changedThreadValues(
 
 function commentAuthorFromRow(
   row: z.infer<typeof commentThreadRowSchema> | z.infer<typeof commentReplyRowSchema>,
-): CommentAuthor {
+): CommentWriter {
   return {
     authorizedByPrincipalId: row.authorAuthorizedByPrincipalId,
     displayName: row.authorDisplayName,
     principalId: row.authorPrincipalId,
     principalKind: row.authorPrincipalKind,
+    registeredAgent: row.authorRegisteredAgent,
   };
 }
 

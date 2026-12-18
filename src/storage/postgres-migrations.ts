@@ -704,6 +704,19 @@ const addArtifactOwner = Effect.gen(function*() {
   for (const statement of statements) yield* sql.unsafe(statement);
 });
 
+/**
+ * Record whether each comment's writer held a registered agent (ATG-001).
+ * Comments written before this revision keep false: whether their writer was
+ * a registered agent was never captured, and it cannot be recovered.
+ */
+const addCommentRegisteredAgent = Effect.gen(function*() {
+  const sql = yield* SqlClient;
+  for (const table of ["comment_threads", "comment_replies"] as const) {
+    yield* sql.unsafe(`ALTER TABLE ${table}
+      ADD COLUMN author_registered_agent BOOLEAN NOT NULL DEFAULT false`);
+  }
+});
+
 const migrationLoader = Migrator.fromRecord({
   "0001_initial_shared_schema": initialSchema,
   "0002_project_scoped_artifacts": addProjectScope,
@@ -719,10 +732,11 @@ const migrationLoader = Migrator.fromRecord({
   "0012_staged_upload_grant": addStagedUploadGrant,
   "0013_artifact_review_mode": addArtifactReviewMode,
   "0014_artifact_owner": addArtifactOwner,
+  "0015_comment_registered_agent": addCommentRegisteredAgent,
 });
 
 /** Schema revision required by this Artifact Server build. */
-export const requiredPostgresSchemaVersion = 14;
+export const requiredPostgresSchemaVersion = 15;
 
 /** Migration compatibility observed without changing Postgres. */
 export interface PostgresMigrationStatus {

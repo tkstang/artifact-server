@@ -61,7 +61,7 @@ import {
   type ArtifactRecord,
   type ArtifactState,
   type ArtifactTombstone,
-  type CommentAuthor,
+  type CommentWriter,
   type CommentReplyCreation,
   type CommentReplyRecord,
   type CommentThreadClearing,
@@ -408,6 +408,7 @@ const commentThreadRowSchema = z.object({
   authorDisplayName: z.string(),
   authorPrincipalId: z.string(),
   authorPrincipalKind: commentPrincipalKindSchema,
+  authorRegisteredAgent: z.union([z.literal(0), z.literal(1)]),
   body: z.string(),
   createdAt: z.string(),
   id: z.string(),
@@ -429,6 +430,7 @@ const commentReplyRowSchema = z.object({
   authorDisplayName: z.string(),
   authorPrincipalId: z.string(),
   authorPrincipalKind: commentPrincipalKindSchema,
+  authorRegisteredAgent: z.union([z.literal(0), z.literal(1)]),
   body: z.string(),
   createdAt: z.string(),
   id: z.string(),
@@ -554,6 +556,7 @@ const commentThreadSelect = `
     t.author_principal_kind AS authorPrincipalKind,
     t.author_display_name AS authorDisplayName,
     t.author_authorized_by_principal_id AS authorAuthorizedByPrincipalId,
+    t.author_registered_agent AS authorRegisteredAgent,
     t.resolved_at AS resolvedAt,
     t.resolved_by_principal_id AS resolvedByPrincipalId,
     t.resolved_by_principal_kind AS resolvedByPrincipalKind,
@@ -595,6 +598,7 @@ const commentReplySelect = `
     r.author_principal_kind AS authorPrincipalKind,
     r.author_display_name AS authorDisplayName,
     r.author_authorized_by_principal_id AS authorAuthorizedByPrincipalId,
+    r.author_registered_agent AS authorRegisteredAgent,
     r.created_at AS createdAt, r.updated_at AS updatedAt
   FROM comment_replies r
 `;
@@ -3250,12 +3254,12 @@ export function createD1ArtifactRepository(
               id, installation_id, project_id, artifact_id, version_id, path,
               anchor_json, body, state, author_principal_id,
               author_principal_kind, author_display_name,
-              author_authorized_by_principal_id, resolved_at,
-              resolved_by_principal_id, resolved_by_principal_kind,
+              author_authorized_by_principal_id, author_registered_agent,
+              resolved_at, resolved_by_principal_id, resolved_by_principal_kind,
               resolved_by_display_name, resolved_by_authorized_by_principal_id,
               idempotency_key, created_at, updated_at
             ) VALUES (
-              ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?,
+              ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?,
               NULL, NULL, NULL, NULL, NULL, ?, ?, ?
             )
           `).bind(
@@ -3271,6 +3275,7 @@ export function createD1ArtifactRepository(
             command.author.principalKind,
             command.author.displayName,
             command.author.authorizedByPrincipalId,
+            command.author.registeredAgent ? 1 : 0,
             command.idempotencyKey,
             command.createdAt,
             command.createdAt,
@@ -3604,10 +3609,10 @@ export function createD1ArtifactRepository(
             INSERT INTO comment_replies (
               id, thread_id, project_id, body, author_principal_id,
               author_principal_kind, author_display_name,
-              author_authorized_by_principal_id, idempotency_key,
-              created_at, updated_at
+              author_authorized_by_principal_id, author_registered_agent,
+              idempotency_key, created_at, updated_at
             )
-            SELECT ?, t.id, t.project_id, ?, ?, ?, ?, ?, ?, ?, ?
+            SELECT ?, t.id, t.project_id, ?, ?, ?, ?, ?, ?, ?, ?, ?
             FROM comment_threads t
             WHERE t.id = ? AND t.project_id = ? AND t.artifact_id = ?
               AND t.state = 'open'
@@ -3618,6 +3623,7 @@ export function createD1ArtifactRepository(
             command.author.principalKind,
             command.author.displayName,
             command.author.authorizedByPrincipalId,
+            command.author.registeredAgent ? 1 : 0,
             command.idempotencyKey,
             command.createdAt,
             command.createdAt,
@@ -3835,6 +3841,22 @@ export function createD1ArtifactRepository(
       await database.prepare(
         "DELETE FROM registered_agents WHERE installation_id = ? AND id = ?",
       ).bind(installationScope, agentId).run();
+    },
+    principalHasRegisteredAgent: async (
+      installationScope: string,
+      principalId: string,
+      now: string,
+    ): Promise<boolean> => {
+      const present = await database.prepare(`
+        SELECT 1 AS present FROM registered_agents
+        WHERE installation_id = ? AND principal_id = ? AND last_seen_at >= ?
+        LIMIT 1
+      `).bind(
+        installationScope,
+        principalId,
+        isoBefore(now, registeredAgentRetentionMilliseconds),
+      ).first();
+      return present !== null;
     },
     listAgents: async (
       installationScope: string,
@@ -4310,12 +4332,13 @@ function commentUpdateActionKind(
 
 function commentAuthorFromRow(
   row: z.infer<typeof commentThreadRowSchema> | z.infer<typeof commentReplyRowSchema>,
-): CommentAuthor {
+): CommentWriter {
   return {
     authorizedByPrincipalId: row.authorAuthorizedByPrincipalId,
     displayName: row.authorDisplayName,
     principalId: row.authorPrincipalId,
     principalKind: row.authorPrincipalKind,
+    registeredAgent: row.authorRegisteredAgent === 1,
   };
 }
 

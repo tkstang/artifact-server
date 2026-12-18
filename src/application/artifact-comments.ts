@@ -35,6 +35,7 @@ import {
   isHumanAdministrator,
   hasCapability,
   principalCapabilities,
+  principalKinds,
   type Principal,
 } from "../core/identity.js";
 import {
@@ -52,6 +53,7 @@ import {
   type CommentThreadPage,
   type CommentThreadRecord,
   type CommentThreadState,
+  type CommentWriter,
   type PageCursor,
 } from "../core/model.js";
 import type {
@@ -192,6 +194,11 @@ export interface ArtifactCommentRepository {
     artifact: VisibleArtifact,
     command: Omit<ListCommentThreads, "artifactId" | "projectId">,
   ) => Effect.Effect<CommentThreadPage, CommentRepositoryFailure>;
+  /** Whether the principal holds a registered agent at `now`, connected or not. */
+  readonly principalHasRegisteredAgent: (
+    principalId: string,
+    now: string,
+  ) => Effect.Effect<boolean, CommentRepositoryFailure>;
   readonly updateReply: (
     command: UpdateCommentReply,
   ) => Effect.Effect<CommentReplyRecord, CommentRepositoryFailure>;
@@ -497,6 +504,26 @@ function makeArtifactCommentService(
     });
   });
 
+  /**
+   * Attribute one comment write, recording whether its principal holds a
+   * registered agent at the moment of writing (ATG-001). Only a service
+   * principal can register an agent, so a person's write needs no lookup.
+   */
+  const commentWriter = Effect.fn("ArtifactCommentService.commentWriter")(
+    function*(
+      principal: Principal,
+      writtenAt: string,
+    ): Effect.fn.Return<CommentWriter, CommentRepositoryFailure> {
+      const registeredAgent = principal.kind === principalKinds.service
+        ? yield* dependencies.repository.principalHasRegisteredAgent(
+          principal.id,
+          writtenAt,
+        )
+        : false;
+      return {...commentAuthor(principal), registeredAgent};
+    },
+  );
+
   const createThread = Effect.fn("ArtifactCommentService.createThread")(
     function*(command: CreateCommentThreadCommand) {
       const project = yield* resolveProjectForWrite(
@@ -530,7 +557,7 @@ function makeArtifactCommentService(
       return yield* dependencies.repository.createThread({
         anchor: command.anchor ?? null,
         artifactId: artifact.id,
-        author: commentAuthor(command.principal),
+        author: yield* commentWriter(command.principal, createdAt),
         body,
         createdAt,
         id: dependencies.ids.commentThreadId(),
@@ -697,7 +724,7 @@ function makeArtifactCommentService(
       const createdAt = DateTime.formatIso(yield* dependencies.clock.now);
       return yield* dependencies.repository.createReply({
         artifactId: artifact.id,
-        author: commentAuthor(command.principal),
+        author: yield* commentWriter(command.principal, createdAt),
         body,
         createdAt,
         id: dependencies.ids.commentReplyId(),

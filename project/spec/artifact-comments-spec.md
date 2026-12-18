@@ -32,7 +32,7 @@ What does not change: Artifact Server adds no organization, no workspace, no not
 | Reply | One follow-up on a thread. One level; no reply to a reply. No state, no anchor. | `annotation_replies` row |
 | State | `open` or `resolved`. Reopen is the same operation as resolve with the other value. | `state` |
 | Anchor | Opaque JSON the client owns; the server validates only size and, when present, that a top-level `point` has `x` and `y` in 0..1. | `anchor_json` |
-| Author | The principal that made the write, denormalized as `principalId`, `principalKind`, `displayName`, `authorizedByPrincipalId`. | `author`, `author_name`, `agent_id`, `agent_name`, `author_via` |
+| Author | The principal that made the write, denormalized as `principalId`, `principalKind`, `displayName`, `authorizedByPrincipalId`. This fork also records `registeredAgent` on thread and reply authors (ATG-001). | `author`, `author_name`, `agent_id`, `agent_name`, `author_via` |
 
 The MCP argument names below mirror the Workspaces `workspaces.*_annotation` tools where a field means the same thing (`body`, `anchor`, `state`, `resolved`), and Artifact Server names where the concept is Artifact Server's (`artifactId`, `versionId`, `projectId`, `idempotencyKey`).
 
@@ -78,6 +78,8 @@ export interface CommentAuthor {
   readonly authorizedByPrincipalId: string | null;
 }
 ```
+
+Fork addition (ATG-001): a thread's and a reply's `author` also carries `registeredAgent: boolean`, true when the writing principal held a registered agent row, connected or not and inside its polling retention, at the moment of writing. It is stored with the comment, never recomputed, and false for rows that predate the column. `resolvedBy` and dispatch senders keep the plain `CommentAuthor` shape.
 
 Invariants the repository enforces in one transaction:
 
@@ -241,7 +243,7 @@ Wire shape for a thread (camelCase, same conventions as `versionResponse`):
   "path": "index.html", "anchor": {"kind": "element", "htmlAnchor": {"selector": "…", "text": "…", "point": {"x": 0.42, "y": 0.13}}},
   "body": "This chart's axis label is wrong.",
   "state": "open",
-  "author": {"principalId": "member_…", "principalKind": "human", "displayName": "Michael Ramos", "authorizedByPrincipalId": null},
+  "author": {"principalId": "member_…", "principalKind": "human", "displayName": "Michael Ramos", "authorizedByPrincipalId": null, "registeredAgent": false},
   "resolvedAt": null, "resolvedBy": null,
   "replyCount": 2,
   "createdAt": "2026-08-17T18:04:11.000Z", "updatedAt": "2026-08-17T18:09:40.000Z",

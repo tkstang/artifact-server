@@ -1256,18 +1256,27 @@ select:focus-visible {
   color: var(--as-iris);
 }
 
+/* A muted note, not a pill, so it never competes with the Agent tag. */
+.as-author-via {
+  color: var(--as-muted);
+  font-size: 0.75rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
 /* The tag sits beside the name; the name still truncates first. */
-.as-pill[data-author-kind="agent"] {
+.as-pill[data-author-kind="agent"],
+.as-author-via {
   flex: none;
   margin-inline-end: auto;
 }
 
-.as-comment-card > header:has(> [data-author-kind="agent"]) {
+.as-comment-card > header:has(> [data-author-kind]) {
   flex-wrap: nowrap;
 }
 
-.as-comment-card > header strong:has(+ [data-author-kind="agent"]),
-.as-comment-replies header strong:has(+ [data-author-kind="agent"]) {
+.as-comment-card > header strong:has(+ [data-author-kind]),
+.as-comment-replies header strong:has(+ [data-author-kind]) {
   flex: 0 1 auto;
 }
 

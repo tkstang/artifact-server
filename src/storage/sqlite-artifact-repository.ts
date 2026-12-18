@@ -56,7 +56,7 @@ import {
   type ArtifactState,
   type ArtifactTombstone,
   type ArtifactVersion,
-  type CommentAuthor,
+  type CommentWriter,
   type CommentReplyCreation,
   type CommentReplyRecord,
   type CommentThreadClearing,
@@ -454,6 +454,7 @@ const commentThreadRowSchema = z.object({
   authorDisplayName: z.string(),
   authorPrincipalId: z.string(),
   authorPrincipalKind: commentPrincipalKindSchema,
+  authorRegisteredAgent: z.union([z.literal(0), z.literal(1)]),
   body: z.string(),
   createdAt: z.string(),
   id: z.string(),
@@ -475,6 +476,7 @@ const commentReplyRowSchema = z.object({
   authorDisplayName: z.string(),
   authorPrincipalId: z.string(),
   authorPrincipalKind: commentPrincipalKindSchema,
+  authorRegisteredAgent: z.union([z.literal(0), z.literal(1)]),
   body: z.string(),
   createdAt: z.string(),
   id: z.string(),
@@ -3450,12 +3452,12 @@ export class SqliteArtifactRepository implements
               id, installation_id, project_id, artifact_id, version_id, path,
               anchor_json, body, state, author_principal_id,
               author_principal_kind, author_display_name,
-              author_authorized_by_principal_id, resolved_at,
-              resolved_by_principal_id, resolved_by_principal_kind,
+              author_authorized_by_principal_id, author_registered_agent,
+              resolved_at, resolved_by_principal_id, resolved_by_principal_kind,
               resolved_by_display_name, resolved_by_authorized_by_principal_id,
               idempotency_key, created_at, updated_at
             ) VALUES (
-              ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?,
+              ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?,
               NULL, NULL, NULL, NULL, NULL, ?, ?, ?
             )`,
           )
@@ -3472,6 +3474,7 @@ export class SqliteArtifactRepository implements
             command.author.principalKind,
             command.author.displayName,
             command.author.authorizedByPrincipalId,
+            command.author.registeredAgent ? 1 : 0,
             command.idempotencyKey,
             command.createdAt,
             command.createdAt,
@@ -3778,10 +3781,10 @@ export class SqliteArtifactRepository implements
             `INSERT INTO comment_replies (
               id, thread_id, project_id, body, author_principal_id,
               author_principal_kind, author_display_name,
-              author_authorized_by_principal_id, idempotency_key,
-              created_at, updated_at
+              author_authorized_by_principal_id, author_registered_agent,
+              idempotency_key, created_at, updated_at
             )
-            SELECT ?, t.id, t.project_id, ?, ?, ?, ?, ?, ?, ?, ?
+            SELECT ?, t.id, t.project_id, ?, ?, ?, ?, ?, ?, ?, ?, ?
             FROM comment_threads t
             WHERE t.id = ? AND t.project_id = ? AND t.artifact_id = ?
               AND t.state = 'open'`,
@@ -3793,6 +3796,7 @@ export class SqliteArtifactRepository implements
             command.author.principalKind,
             command.author.displayName,
             command.author.authorizedByPrincipalId,
+            command.author.registeredAgent ? 1 : 0,
             command.idempotencyKey,
             command.createdAt,
             command.createdAt,
@@ -4003,6 +4007,26 @@ export class SqliteArtifactRepository implements
         .run(installationId, agentId);
       return undefined;
     });
+  }
+
+  principalHasRegisteredAgent(
+    installationId: string,
+    principalId: string,
+    now: string,
+  ): Promise<boolean> {
+    return Promise.resolve().then(() =>
+      this.#database
+        .prepare(
+          `SELECT 1 AS present FROM registered_agents
+           WHERE installation_id = ? AND principal_id = ? AND last_seen_at >= ?
+           LIMIT 1`,
+        )
+        .get(
+          installationId,
+          principalId,
+          isoBefore(now, registeredAgentRetentionMilliseconds),
+        ) !== undefined
+    );
   }
 
   listAgents(
@@ -5180,6 +5204,7 @@ export class SqliteArtifactRepository implements
     this.#addGitHistoryMirrorTablesIfMissing();
     this.#addStagedUploadGrantIfMissing();
     this.#addArtifactOwnerIfMissing();
+    this.#addCommentRegisteredAgentIfMissing();
     this.#database.exec(`
       CREATE INDEX IF NOT EXISTS projects_active_created
         ON projects (archived_at, created_at, id);
@@ -5202,6 +5227,20 @@ export class SqliteArtifactRepository implements
           artifact.ownerPrincipalId,
           artifact.ownerPrincipalId,
         );
+    }
+  }
+
+  /**
+   * Record whether each comment's writer held a registered agent (ATG-001).
+   * Comments written before this revision keep 0: whether their writer was
+   * a registered agent was never captured, and it cannot be recovered.
+   */
+  #addCommentRegisteredAgentIfMissing(): void {
+    for (const table of ["comment_threads", "comment_replies"] as const) {
+      if (this.#tableColumns(table).includes("author_registered_agent")) continue;
+      this.#database.exec(
+        `ALTER TABLE ${table} ADD COLUMN author_registered_agent INTEGER NOT NULL DEFAULT 0 CHECK (author_registered_agent IN (0, 1))`,
+      );
     }
   }
 
@@ -5833,6 +5872,7 @@ export class SqliteArtifactRepository implements
     table:
       | "actions"
       | "artifacts"
+      | "comment_replies"
       | "comment_threads"
       | "content_bootstraps"
       | "content_sessions"
@@ -6094,6 +6134,7 @@ const commentThreadColumns = `SELECT
     t.author_principal_kind AS authorPrincipalKind,
     t.author_display_name AS authorDisplayName,
     t.author_authorized_by_principal_id AS authorAuthorizedByPrincipalId,
+    t.author_registered_agent AS authorRegisteredAgent,
     t.resolved_at AS resolvedAt,
     t.resolved_by_principal_id AS resolvedByPrincipalId,
     t.resolved_by_principal_kind AS resolvedByPrincipalKind,
@@ -6154,6 +6195,7 @@ const commentReplyColumns = `SELECT
     r.author_principal_kind AS authorPrincipalKind,
     r.author_display_name AS authorDisplayName,
     r.author_authorized_by_principal_id AS authorAuthorizedByPrincipalId,
+    r.author_registered_agent AS authorRegisteredAgent,
     r.created_at AS createdAt,
     r.updated_at AS updatedAt
   FROM comment_replies r`;
@@ -6185,12 +6227,13 @@ function commentUpdateActionKind(
 
 function commentAuthorFromRow(
   row: z.infer<typeof commentThreadRowSchema> | z.infer<typeof commentReplyRowSchema>,
-): CommentAuthor {
+): CommentWriter {
   return {
     authorizedByPrincipalId: row.authorAuthorizedByPrincipalId,
     displayName: row.authorDisplayName,
     principalId: row.authorPrincipalId,
     principalKind: row.authorPrincipalKind,
+    registeredAgent: row.authorRegisteredAgent === 1,
   };
 }
 

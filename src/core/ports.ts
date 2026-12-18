@@ -13,6 +13,7 @@ import type {
   ReviewMode,
   CanonicalManifest,
   CommentAuthor,
+  CommentWriter,
   DispatchedThreadFilter,
   CommentReplyCreation,
   CommentReplyRecord,
@@ -253,7 +254,7 @@ export interface CreateCommentThread {
   /** Opaque client-owned anchor value, or null for an unanchored thread. */
   readonly anchor: unknown;
   readonly artifactId: string;
-  readonly author: CommentAuthor;
+  readonly author: CommentWriter;
   readonly body: string;
   readonly createdAt: string;
   readonly id: string;
@@ -320,7 +321,7 @@ export interface DeleteCommentThread {
 /** Values used to append one reply to one open comment thread. */
 export interface CreateCommentReply {
   readonly artifactId: string;
-  readonly author: CommentAuthor;
+  readonly author: CommentWriter;
   readonly body: string;
   readonly createdAt: string;
   readonly id: string;
@@ -595,6 +596,15 @@ export interface AgentDispatchRepository {
     now: string,
   ): Promise<readonly RegisteredAgentPresence[]>;
   listDispatches(command: ListAgentDispatches): Promise<AgentDispatchPage>;
+  /**
+   * Whether the principal holds at least one registered agent, connected or
+   * not, that is still inside its polling retention at `now`.
+   */
+  principalHasRegisteredAgent(
+    installationId: string,
+    principalId: string,
+    now: string,
+  ): Promise<boolean>;
   markDelivered(command: MarkDispatchDelivered): Promise<AgentDispatchRecord>;
   markFailed(command: MarkDispatchFailed): Promise<AgentDispatchRecord>;
   /** Stamp addressed when every bundle thread is resolved, exactly once. */

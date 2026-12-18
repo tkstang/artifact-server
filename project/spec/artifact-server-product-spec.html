@@ -2057,11 +2057,22 @@
                 <p>
                   This fork-local addition is not part of upstream Artifact Server. Review shows a
                   visible "Agent" tag beside the author name on every comment thread and reply that
-                  a service principal wrote, which is the principal kind that agent connections use.
-                  The tag comes from the principal kind recorded with the comment, so it stays
-                  correct after the agent disconnects. A key issued to a member acts as that member
-                  and is not tagged, and an author's name never adds or removes the tag. Screen
-                  readers hear the name followed by "Agent".
+                  a registered agent wrote. When a comment or reply is written, the server records
+                  whether the writing principal held a registered agent at that moment, connected
+                  or not, as long as the registration is still inside its polling retention. The
+                  record never changes afterwards, so the tag stays after the agent disconnects
+                  and after its registration is deleted, and registering an agent later does not
+                  tag earlier comments.
+                </p>
+                <p>
+                  A comment from any other service-principal API key shows a muted "Via API key"
+                  label in the same place instead, so seeded reviewers and automation keys are not
+                  mistaken for agents. Service-principal comments written before this record
+                  existed also read "Via API key". A key issued to a member acts as that member
+                  and shows neither label, nor does a signed-in person, and an author's name never
+                  adds or removes a label. Screen readers hear the name followed by "Agent" or
+                  "Via API key". HTTP and MCP return the record as the author's
+                  <code>registeredAgent</code> field.
                 </p>
               </div>
             </article>
