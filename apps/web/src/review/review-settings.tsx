@@ -16,6 +16,8 @@ import {PublicLinksScreen} from "./settings-public-links.tsx";
 import {WebmcpScreen} from "./settings-webmcp.tsx";
 import "./review-settings.css";
 import "./review-public-links.css";
+// Fork (October design): after the upstream settings styles; see the file.
+import "./october/settings.css";
 
 interface ReviewSettingsProps {
   readonly onProjectsChanged: () => Promise<readonly Project[]>;
