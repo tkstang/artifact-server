@@ -20,7 +20,7 @@ import {
   stopBrowserFixture,
   type BrowserFixture,
 } from "./browser-fixture.js";
-import {createThreadOverApi} from "./comment-api.js";
+import {createReplyOverApi, createThreadOverApi} from "./comment-api.js";
 
 const fixtureHtml = "<!doctype html><html lang=\"en\"><head><title>Send all fixture</title></head>"
   + "<body><main><p id=\"target\">Review target</p></main></body></html>";
@@ -45,17 +45,19 @@ async function stopSendFixture(fixture: SendFixture): Promise<void> {
 async function connectAgent(
   fixture: BrowserFixture,
   input: {
+    /** Extra key capabilities, such as replying to comments as the agent. */
+    readonly capabilities?: readonly string[];
     readonly evidence?: "channel" | "mailbox" | "native";
     readonly directory?: string;
     readonly key: string;
     readonly name: string;
   },
-): Promise<{readonly agentId: string; readonly client: ApiClient}> {
+): Promise<{readonly agentId: string; readonly client: ApiClient; readonly token: string}> {
   const cookies = await signInAdministrator(fixture.server, fixture.installation);
   const token = await issueApiKey(
     fixture.server,
     cookies,
-    ["agent:connect"],
+    ["agent:connect", ...input.capabilities ?? []],
     `${input.name} key`,
   );
   const client = new ApiClient(fixture.server, token);
@@ -71,7 +73,7 @@ async function connectAgent(
       ...registration,
       capabilities: {beacon: false, evidence: input.evidence},
     });
-  return {agentId: agent.id, client};
+  return {agentId: agent.id, client, token};
 }
 
 test.describe("Review send-all", () => {
@@ -413,7 +415,9 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
     const other = await createThreadOverApi(fixture, {
       ...subject, body: "Check the heading.", idempotencyKey: "send-receipt-second",
     });
-    const agent = await connectAgent(fixture, {key: "send-receipt-key", name: "studio"});
+    const agent = await connectAgent(fixture, {
+      capabilities: ["artifact:read", "comment:write"], key: "send-receipt-key", name: "studio",
+    });
     const owner = new ApiClient(fixture.server, fixture.installation.apiToken);
     const claim = async () => {
       const response = await agent.client.claim(agent.agentId, 1);
@@ -453,6 +457,44 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
     await expect(view("Resolved")).toHaveAttribute("aria-pressed", "true");
     await heading.getByRole("button", {name: "Reopen"}).click();
     await expect(filter.getByRole("button")).toHaveText(["Open (1)", "All unsent (1)", "Resolved (0)", "Sent (1)"]);
+    // Resolving the last open comment by keyboard leaves focus on the pressed
+    // Open segment; pressing it again keeps the resolution's Undo.
+    await view("Open").press("Enter");
+    await expect(view("Open")).toHaveAttribute("aria-pressed", "true");
+    // Frames advance only on request here, so a Tab right after the frame
+    // that moves focus cannot be overridden by a later one.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+    await heading.getByRole("button", {name: "Resolve"}).press("Enter");
+    const resolution = page.locator(".as-resolution");
+    await expect(resolution.getByText("Comment resolved")).toBeVisible();
+    await page.clock.runFor(16);
+    await expect(view("Open")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await page.clock.runFor(100);
+    await expect(view("All unsent")).toBeFocused();
+    await page.clock.resume();
+    await page.keyboard.press("Shift+Tab");
+    await expect(view("Open")).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(resolution.getByText("Comment resolved")).toBeVisible();
+    await expect(view("Open")).toHaveAttribute("aria-pressed", "true");
+    // The segments are consecutive stops in keyboard order.
+    await page.keyboard.press("Tab");
+    await expect(view("All unsent")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(view("Resolved")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(view("Sent")).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(view("Resolved")).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(view("All unsent")).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(view("Open")).toBeFocused();
+    await expect(resolution.getByText("Comment resolved")).toBeVisible();
+    await resolution.getByRole("button", {name: "Undo"}).click();
+    await expect(heading).toBeVisible();
+    await expect(filter.getByRole("button")).toHaveText(["Open (1)", "All unsent (1)", "Resolved (0)", "Sent (1)"]);
     await view("Sent").press("Enter");
     await expect(view("Sent")).toHaveAttribute("aria-pressed", "true");
     await expect(card.getByText("Queued", {exact: true})).toBeVisible();
@@ -488,10 +530,22 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
     await expect(page.getByText(/Too late to undo/u)).toBeVisible();
     await expect(card.getByText("Delivered", {exact: true})).toBeVisible();
     await expect(cancel).toHaveCount(0);
+    // The agent answers, then disconnects. Sent still names the reply's
+    // recorded author; it offers no Resolve, so the cue only reports it.
+    const answer = await createReplyOverApi(fixture, {
+      artifactId: body.artifact.id, body: "Map checked.", idempotencyKey: "send-receipt-answer",
+      threadId: item.id, token: agent.token,
+    });
+    expect(answer.author.principalKind).toBe("service");
+    expect((await agent.client.fetch(`/api/v1/agents/${agent.agentId}/disconnect`, {method: "POST"})).status).toBe(204);
+    await page.getByRole("button", {name: "Reload"}).click();
+    await expect(card.getByText("Map checked.", {exact: true})).toBeVisible();
+    await expect(card.locator(".as-comment-card__state")).toHaveText(`${answer.author.displayName} replied`);
     await owner.setThreadState(body, item.id, "resolved");
     await page.getByRole("button", {name: "Reload"}).click();
     await expect(card.getByText("Addressed", {exact: true})).toBeVisible();
     await expect(cancel).toHaveCount(0);
+    await expect(card.locator(".as-comment-card__state")).toHaveCount(0);
     expect(new URL(page.url()).searchParams.get("version")).toBe(body.version.id);
   } finally {
     await stopSendFixture(fixture);
