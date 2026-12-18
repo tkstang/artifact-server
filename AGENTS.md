@@ -46,6 +46,10 @@ Run `pnpm verify:iteration`. Report any requirement that is still specified but 
 - Agent instructions are still true: when a change adds, renames, or removes a command, directory, convention, workflow, version pin, or known footgun, create or update the covering instruction files in the same PR (see "Keeping instructions current").
 - Update human docs describing changed behavior in the same PR wherever they live, including `README.md`, `docs/`, the public site in `apps/site/src/content/docs/`, nested READMEs under `deploy/`, `packaging/`, and `integrations/`, the shipped skill in `skills/artifact-server/`, and the product and conformance contracts under `project/spec/`, as applicable.
 
+## Fork maintenance
+
+- This repository is a fork of `plannotator/artifact-server`. `fork/README.md` lists every fork-local feature, the files upstream is likely to conflict on, and the steps for merging an upstream release, including `fork/sync-dry-run.sh`. Read it before syncing upstream. When a fork PR adds, changes or retires a feature, update its entry there; when a conflict resolution needs judgment, add a dated Ports note.
+
 ## Fork design layer
 
 - Review's look comes from the fork's October layer in `apps/web/src/review/october/`, which `apps/web/src/review/main.tsx` loads after `review.css`, so it overrides upstream styles of equal specificity. Read `docs/fork-design.md` before restyling Review, syncing upstream Review styles or bumping `@plannotator/ui` (its patch carries the amber comment colours).
