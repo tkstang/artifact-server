@@ -57,6 +57,7 @@ import {
 import {accessSettingLabel, formatRelativeTime, formatTimestamp} from "@/lib/presentation";
 import {CatalogBrowser, InlineState} from "./review-catalog.tsx";
 import {useArtifactCatalog} from "./use-artifact-catalog.ts";
+import {useEmptyProject} from "./october/use-empty-project.ts";
 import artifactServerAnimationUrl from "./assets/artifact-server.svg";
 import {ArtifactMark} from "./artifact-mark.tsx";
 import {useReviewComments} from "./use-review-comments.ts";
@@ -393,7 +394,7 @@ function ArtifactReview({
   const targeting = editor.active !== null && inspectorTab === "comments";
   const {
     catalog: catalogPanelRef, catalogOpen, inspector: inspectorPanelRef, inspectorOpen,
-    overlay, phone, preview: previewPanelRef, setCatalogOpen, setInspectorOpen,
+    inspectorDockable, overlay, phone, preview: previewPanelRef, setCatalogOpen, setInspectorOpen,
   } = useReviewPanels({startInCatalog: initialLocation.artifactId === null, focusMode, targeting});
   const commentsInspectorRef = useRef<ReviewCommentsInspectorHandle>(null);
   const wide = useSyncExternalStore(subscribeToWidth, () => wideScreen.matches);
@@ -482,6 +483,12 @@ function ArtifactReview({
   const outsideResults = details !== null && selectedIndex < 0
     && !catalog.loading && catalog.error === null;
   const filteredOut = outsideResults && catalog.constrained && catalog.nextCursor === null;
+  // Fork (October design): an empty project says so once, in the catalog.
+  // The canvas stays quiet and the docked inspector steps aside until a
+  // load finds the first artifact.
+  const emptyCanvas = useEmptyProject({
+    catalog, inspectorDockable, inspectorOpen, projectId, selectedArtifactId, setInspectorOpen,
+  });
 
   useEffect(() => {
     if (selectedArtifactId === null || projectId === "") {
@@ -1291,6 +1298,7 @@ function ArtifactReview({
               previewPanelRef.current?.focus({preventScroll: true});
             }}
             onSelect={selectArtifact}
+            projectId={projectId}
             selectedArtifactId={selectedArtifactId}
             versionCount={versions.length}
           />
@@ -1484,6 +1492,8 @@ function ArtifactReview({
                     type="button"
                   >
                     <HugeiconsIcon aria-hidden="true" icon={ArrowShrinkIcon} strokeWidth={1.8} />
+                    {/* Fork (October design): shown on wide screens; see october/shell.css. */}
+                    <span className="as-button__label">Exit full screen</span>
                   </button>
                   <button
                     aria-label="Hide viewer controls"
@@ -1655,7 +1665,32 @@ function ArtifactReview({
               <div className="as-preview-error" role="alert">{detailError.message}</div>
             )}
             {selectedArtifactId === null ? (
-              <PreviewWelcome />
+              emptyCanvas === "publish" ? (
+                // Fork (October design): the catalog carries the publish steps.
+                <p className="as-preview-empty-hint">
+                  Nothing is published here yet.{" "}
+                  {catalogOpen ? "The catalog shows how to publish the first artifact." : (
+                    <button
+                      className="as-link-button"
+                      onClick={() => {
+                        setCatalogOpen(true);
+                        // The button leaves with the closed catalog. A phone drawer
+                        // places focus itself; a dock needs it moved to the publish step.
+                        if (phoneScreen.matches) return;
+                        window.requestAnimationFrame(() => {
+                          const copy = catalogPanelRef.current?.querySelector<HTMLElement>(
+                            ".as-catalog-empty--project .as-copy button",
+                          );
+                          (copy ?? catalog.searchInput.current)?.focus();
+                        });
+                      }}
+                      type="button"
+                    >
+                      Open the catalog to publish the first one.
+                    </button>
+                  )}
+                </p>
+              ) : emptyCanvas === "quiet" ? null : <PreviewWelcome />
             ) : detailLoading && details === null ? (
               <PreviewWelcome description="Loading artifact metadata and immutable history." title="Reading artifact" />
             ) : detailError !== null && selectedVersion === null ? (

@@ -8,17 +8,19 @@ import {useLayoutEffect, useRef} from "react";
 
 import type {ArtifactDetails} from "@/api/client";
 import {accessSettingLabel, formatTimestamp} from "@/lib/presentation";
+import {EmptyProjectState} from "./october/empty-project.tsx";
 import type {ArtifactCatalog} from "./use-artifact-catalog.ts";
 
 const catalogDate = new Intl.DateTimeFormat(undefined, {day: "numeric", month: "short"});
 
 export function CatalogBrowser({
-  catalog, details, onSelect, onReveal, selectedArtifactId, versionCount,
+  catalog, details, onSelect, onReveal, projectId, selectedArtifactId, versionCount,
 }: {
   readonly catalog: ArtifactCatalog;
   readonly details: ArtifactDetails | null;
   readonly onSelect: (id: string, version: string) => void;
   readonly onReveal: () => void;
+  readonly projectId: string;
   readonly selectedArtifactId: string | null;
   readonly versionCount: number;
 }) {
@@ -113,7 +115,8 @@ export function CatalogBrowser({
                 <button className="as-button" onClick={reset} type="button">Clear search and filters</button>
               </div>
             ) : (
-              <InlineState description="Publish an artifact to see it here." title="No artifacts yet" />
+              // Fork (October design): the empty project shows how to publish here.
+              <EmptyProjectState projectId={projectId} />
             )
           ) : null}
           {items.map(({artifact, commentCount, versionCount: total}) => (

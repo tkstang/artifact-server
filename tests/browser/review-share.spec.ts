@@ -27,7 +27,6 @@ test("CMT-017-B CMT-017-F PRV-006-B AUTH-036-B: recipients open the shared file,
     await page.getByRole("button", {name: "Share", exact: true}).click();
     const share = page.getByRole("dialog", {name: "Share artifact"});
     await expect(share.getByText(nestedPath)).toBeVisible();
-    await expect(share.getByText("Private · index.html")).toBeVisible();
     const openIn = share.getByRole("combobox", {name: "Open in"});
     await expect(openIn).toHaveValue("");
     await expect(openIn.locator("option:checked")).toHaveText("Default (Interact)");
@@ -41,6 +40,11 @@ test("CMT-017-B CMT-017-F PRV-006-B AUTH-036-B: recipients open the shared file,
     link.searchParams.set("path", nestedPath);
     link.searchParams.set("mode", "annotate");
     const review = await copied("Copy Review link", link.href);
+    const more = share.getByRole("button", {name: "More ways to share"});
+    await expect(share.getByRole("textbox", {name: "latest link"})).toBeHidden();
+    await more.click();
+    await expect(more).toHaveAttribute("aria-expanded", "true");
+    await expect(share.getByText("Private · index.html")).toBeVisible();
     const latest = await copied("Copy latest link", first.links.artifact);
     const raw = await copied("Copy raw link", first.links.version);
     await share.getByRole("button", {name: "Review with an agent"}).click();
@@ -151,6 +155,7 @@ test("AUTH-004-B AUTH-004-F CMT-017-F: access follows the release, recovers a re
     const members = share.getByRole("radio", {name: /Signed-in members/u});
     const save = share.getByRole("button", {name: /Save access for/u});
     const latest = share.getByRole("textbox", {name: "latest link"});
+    await share.getByRole("button", {name: "More ways to share"}).click();
     await expect(share.getByText(/only while the release is public/u)).toBeVisible();
     expect((await page.request.get(await latest.inputValue())).status()).toBe(401);
     await manage.click();
@@ -225,6 +230,9 @@ test("CMT-017-B CMT-017-F: keyboard focus stays in Share until the user closes i
     const share = page.getByRole("dialog", {name: "Share artifact"});
     const close = share.getByRole("button", {name: "Close Share"});
     const agents = share.getByRole("button", {name: "Review with an agent"});
+    const more = share.getByRole("button", {name: "More ways to share"});
+    await more.press("Enter");
+    await expect(more).toHaveAttribute("aria-expanded", "true");
     await agents.press("Tab");
     await expect(close).toBeFocused();
     await page.keyboard.press("Shift+Tab");
@@ -246,6 +254,12 @@ test("CMT-017-B CMT-017-F: keyboard focus stays in Share until the user closes i
     expect((await page.request.get(body.links.artifact)).status()).toBe(401);
 
     await trigger.press("Enter");
+    // Reopening starts with the secondary links collapsed and out of the tab order.
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await expect(share.getByRole("textbox", {name: "latest link"})).toBeHidden();
+    await more.focus();
+    await page.keyboard.press("Tab");
+    await expect(close).toBeFocused();
     await close.press("Enter");
     await expect(share).toHaveCount(0);
     await expect(trigger).toBeFocused();

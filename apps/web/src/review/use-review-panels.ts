@@ -95,6 +95,9 @@ export function useReviewPanels({startInCatalog, focusMode, targeting}: {
 
   return {
     catalog, catalogOpen, inspector, inspectorOpen, overlay, preview, phone: viewport === "phone",
+    // Fork (October design): the empty-project rule needs the same layout
+    // answer that decides inspectorOpen; see october/use-empty-project.ts.
+    inspectorDockable: viewport === "desktop",
     setCatalogOpen, setInspectorOpen,
   };
 }

@@ -1,0 +1,110 @@
+/*
+ * October settings. Imported by review-settings.tsx after the upstream
+ * settings stylesheets, because Settings loads as its own chunk and would
+ * otherwise win at equal specificity. Upstream structure stays: grouped
+ * navigation, the phone picker and the table reflow. The look changes:
+ * sans eyebrows, a quiet active link with an iris edge, and soft cards.
+ */
+
+.as-settings__context {
+  font-family: inherit;
+}
+
+/* Eyebrows read as quiet sentence-case labels, not mono capitals. */
+.as-settings p.font-mono.uppercase {
+  color: var(--as-subtle);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.as-settings__group a {
+  color: var(--as-subtle);
+}
+
+.as-settings__group [aria-current] {
+  background: var(--as-selected);
+  border-radius: 0 0.5rem 0.5rem 0;
+  box-shadow: inset 2px 0 0 var(--as-iris);
+  color: var(--as-text);
+  font-weight: 600;
+}
+
+/* Bordered panels, including the connection check, become soft cards. */
+.as-settings__content section.border {
+  background: var(--as-surface);
+  border-color: var(--as-border);
+  border-radius: var(--as-radius-lg);
+}
+
+.as-settings__content section.border.border-destructive\/40 {
+  border-color: color-mix(in oklab, var(--as-love) 40%, var(--as-border));
+}
+
+/* A command and its Copy button read as one control. */
+@media (min-width: 30.01rem) {
+  .as-settings .as-copy[data-format="code"] {
+    gap: 0;
+  }
+
+  .as-settings .as-copy[data-format="code"] code {
+    background: var(--as-surface-raised);
+    border-radius: var(--as-radius) 0 0 var(--as-radius);
+    border-right: 0;
+  }
+
+  .as-settings .as-copy[data-format="code"] .as-button {
+    align-self: stretch;
+    background: var(--as-surface);
+    border-color: var(--as-border);
+    border-radius: 0 var(--as-radius) var(--as-radius) 0;
+    height: auto;
+  }
+}
+
+/* Lists of members, projects, keys and public links sit in one card. */
+.as-settings-table,
+.as-key-list:not(:empty),
+.as-public-links__inventory {
+  background: var(--as-surface);
+  border: 1px solid var(--as-border);
+  border-radius: var(--as-radius-lg);
+  overflow: hidden;
+}
+
+.as-settings-table thead th {
+  background: var(--as-surface-raised);
+}
+
+.as-key-record {
+  padding-inline: 1.25rem;
+}
+
+.as-key-list > .as-key-record:first-child {
+  border-top: 0;
+}
+
+/* Inside the card, rows keep clear of its edge in both layouts. */
+@container settings-table (min-width: 42.01rem) {
+  .as-members-table :is(th, td):first-child {
+    padding-inline-start: 1rem;
+  }
+
+  .as-members-table :is(th, td):last-child {
+    padding-inline-end: 1rem;
+  }
+}
+
+@container settings-table (max-width: 42rem) {
+  .as-settings-table tbody tr {
+    padding-inline: 1rem;
+  }
+}
+
+/* The card clips its corners, so row focus rings sit inside it. */
+.as-members-table tr:focus-visible,
+.as-key-record:focus-visible {
+  outline-offset: -2px;
+}

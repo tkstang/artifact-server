@@ -72,9 +72,9 @@ Each entry gives the PR, the requirement IDs, the main files and any Ports notes
 
 ### October design layer
 
-- **PR:** #13 (`3e2a2f0`), priorities 1–4: visual language, comments panel, Markdown paper, header and footer. Later priorities follow in their own PRs.
-- **Files:** `apps/web/src/review/october/`, `apps/web/src/review-frame/october-frame.css`, the plannotator patch, and the Review components listed in `docs/fork-design.md`.
-- **Requirements:** none of its own. Besides the restyle, it changes behaviour that no requirement covers: the comment filter is a row of segments instead of a select, and an open thread whose latest reply came from a registered agent shows a "replied" cue. The specs it changed keep their requirement IDs.
+- **PRs:** #13 (`3e2a2f0`), priorities 1–4: visual language, comments panel, Markdown paper, header and footer. #15, priorities 5–8: focus bar, share sheet led by the pinned Review link, empty and error states, and Settings.
+- **Files:** `apps/web/src/review/october/` (including `settings.css`, which `review-settings.tsx` imports because Settings loads as its own chunk, and `use-empty-project.ts`), `apps/web/src/review-frame/october-frame.css`, the plannotator patch, and the Review components listed in `docs/fork-design.md`.
+- **Requirements:** #15 adds EMP-001 for the empty-project catalog (publish command and Copy fallback, and the inspector rule), with evidence in `project/evidence/emp-001-empty-project-browser.json`. #13 has none of its own. Besides the restyle, it changes behaviour that no requirement covers: the comment filter is a row of segments instead of a select, and an open thread whose latest reply came from a registered agent shows a "replied" cue. The specs it changed keep their requirement IDs.
 - **Ports:**
   - 2026-12-18, merging #9 and #12 into #13 (`9973d8c`).
     - `review-author.tsx`: `isAgentAuthor` took #12's rule (`principalKind === "service" && registeredAgent`), and `AuthorTag` uses it, so the reply cue and the Agent tag stay one rule.

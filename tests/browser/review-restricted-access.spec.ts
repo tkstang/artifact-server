@@ -33,6 +33,7 @@ test("VIS-002-B VIS-002-F ADM-005-F: an older Public links confirmation cannot w
     await share.getByRole("button", {name: "Save access for v1"}).tap();
     await expect(share).toContainText("Restricted files");
     await expect(share).toContainText("Only the owner and installation administrators can open this discussion.");
+    await share.getByRole("button", {name: "More ways to share"}).tap();
     await share.getByRole("button", {name: "Review with an agent"}).tap();
     await expect(share.getByRole("textbox", {name: "Review prompt"})).toHaveValue(/Service keys cannot read it/u);
     await expect(share).toBeInViewport();
