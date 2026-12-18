@@ -50,7 +50,6 @@
 }
 
 .as-share-popover__header,
-.as-share-files > header,
 .as-share-agents,
 .as-share-audience,
 .as-share-mode {
@@ -128,13 +127,6 @@
 
 .as-share-files > div {
   margin-top: 0.875rem;
-}
-
-.as-share-files header .as-button {
-  color: var(--as-iris);
-  font-size: 0.8125rem;
-  margin-right: -0.4rem;
-  padding-inline: 0.375rem;
 }
 
 .as-share-popover .as-share-audience {
