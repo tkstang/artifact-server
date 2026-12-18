@@ -2087,7 +2087,10 @@
                   light color scheme and in its dark theme otherwise, and the reviewed artifact's
                   frame follows the same theme. Review stores the theme it uses, and a stored choice
                   always wins over the system setting. When the browser denies storage, every visit
-                  follows the system setting and the theme button still works for that tab.
+                  follows the system setting and the theme button still works for that tab. The
+                  theme never restyles authored HTML: in either theme, a page that sets no
+                  background of its own renders on a white canvas with default text, as in its own
+                  browser tab, and a page that sets its own background or color scheme keeps it.
                 </p>
               </div>
             </article>

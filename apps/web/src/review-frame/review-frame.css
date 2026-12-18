@@ -29,3 +29,14 @@ body {
 [data-comment-popover] button[aria-label="Attachments"] {
   display: none;
 }
+
+/*
+ * Authored HTML renders as it would in its own browser tab, where a page with
+ * no background sits on a white canvas. The sandboxed document is transparent,
+ * so without this the moon theme showed through behind dark page text. A
+ * document that declares a dark color scheme still gets the browser's own
+ * dark canvas, and Markdown documents paint their own themed paper over it.
+ */
+iframe {
+  background: #ffffff;
+}
