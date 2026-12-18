@@ -29,31 +29,30 @@
   text-underline-offset: 2px;
 }
 
-/* The catalog rail is narrow, so the command takes the full width and
-   Copy sits under it. */
-.as-catalog-empty__command {
-  background: var(--as-surface);
-  border: 1px solid var(--as-border);
-  border-radius: var(--as-radius);
+.as-catalog-empty__message {
   display: grid;
-  gap: 0.4rem;
-  padding: 0.5rem 0.6rem;
+  gap: 0.6rem;
 }
 
-.as-catalog-empty__command code {
-  font-family: var(--as-mono-font);
+/* The catalog rail is narrow, so the command takes the full width and
+   Copy sits under it. CopyField selects the command and says so when the
+   clipboard is unavailable. */
+.as-catalog-empty--project .as-copy[data-format="code"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.as-catalog-empty--project .as-copy code {
+  background: var(--as-surface);
   font-size: 0.75rem;
   line-height: 1.5;
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
-.as-catalog-empty__command .as-button {
+.as-catalog-empty--project .as-copy .as-button {
   justify-self: end;
 }
 
 @media (pointer: coarse) {
-  .as-catalog-empty__command .as-button {
+  .as-catalog-empty--project .as-copy .as-button {
     min-height: 44px;
   }
 }
