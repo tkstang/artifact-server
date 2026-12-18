@@ -63,7 +63,7 @@ while IFS= read -r -d '' file; do
   fi
   count=$((count + 1))
   echo "  $file"
-  touched=$(git log --first-parent --no-merges --format='      %h %s' "$boundary..HEAD" -- ":(top,literal)$file")
+  touched=$(git log --first-parent --format='      %h %s' "$boundary..HEAD" -- ":(top,literal)$file")
   if [[ -n $touched ]]; then
     echo "    fork commits since the last sync:"
     echo "$touched"

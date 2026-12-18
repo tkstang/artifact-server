@@ -1,6 +1,6 @@
 # Fork maintenance
 
-`tkstang/artifact-server` is a fork of `plannotator/artifact-server`. This folder records what the fork changes and how to carry those changes across an upstream release. Nothing here ships in the product. Upstream has no `fork/` folder today, so these files do not conflict in a sync unless upstream adds one.
+`tkstang/artifact-server` is a fork of `plannotator/artifact-server`. This folder records what the fork changes and how to carry those changes across an upstream release. Nothing here ships in the product. The `fork/` path is unused upstream today, so these files are unlikely to conflict in a sync while upstream leaves that path alone.
 
 The look of Review has its own guide, [`docs/fork-design.md`](../docs/fork-design.md). Read it before restyling Review, syncing upstream Review styles or bumping `@plannotator/ui`.
 
@@ -19,7 +19,7 @@ The fork merges each upstream release into `main` with a merge commit. Fork feat
 
 Most fork features edit these files. Upstream changed the ledger and `pnpm-lock.yaml` in most past releases; the others are where fork features overlap each other. Expect conflicts here first.
 
-- `project/spec/conformance.yml` and `project/spec/artifact-server-product-spec.html`: most features add or revise ledger entries, and most add spec prose. Keep both sides' entries. `pnpm conformance:validate` checks the ledger. `pnpm conformance:tests` checks that the `-B`/`-F` IDs named in `*.test.ts` titles exist in the ledger and that no ID is claimed by two `*.test.ts` files; it does not read browser `*.spec.ts` files, and it does not require every ID to have a test.
+- `project/spec/conformance.yml` and `project/spec/artifact-server-product-spec.html`: most features add or revise ledger entries, and most add spec prose. Keep both sides' entries. `pnpm conformance:validate` checks the ledger. `pnpm conformance:tests` checks that the `-B`/`-F` IDs named in `*.test.ts` titles exist in the ledger and that no ID is claimed by more than one test title; it does not read browser `*.spec.ts` files, and it does not require every ID to have a test.
 - `apps/web/src/review/review-comments.tsx`, `review-author.tsx`, `review-reply.tsx`, `review-app.tsx`, `review.css`: the comments panel and Review shell.
 - `docs/review-mode.md`: user-facing Review behaviour.
 - `tests/browser/snd-send-all.spec.ts`: the send-all flow that several features extend.
@@ -42,7 +42,7 @@ Each entry gives the PR, the requirement IDs, the main files and any Ports notes
 - **Files:** `apps/web/src/review/review-author.tsx` (`isAgentAuthor` and `AuthorTag`), `review-comments.tsx`, `review-reply.tsx`, `review.css`, `apps/web/src/api/client.ts`, `src/application/artifact-comments.ts`, `src/core/model.ts`, `src/core/ports.ts`, `src/mcp/artifact-mcp-server.ts` (the MCP writer schema), `src/storage/sqlite-artifact-repository.ts`, `src/storage/postgres-artifact-repository.ts`, `deploy/cloudflare/src/d1-artifact-repository.ts`, `tests/browser/atg-001-agent-author-tag.spec.ts`, `tests/conformance/atg-001-registered-agent-author.test.ts`, and the backend upgrade tests in `tests/integration/external-storage-runtime.test.ts` and `deploy/cloudflare/tests/`.
 - **Migrations:**
   - SQLite: schema version 16, set in `src/storage/sqlite-schema.ts`; the `author_registered_agent` column upgrade is in `src/storage/sqlite-artifact-repository.ts`, which checks for the column before adding it.
-  - Postgres: `0015_comment_registered_agent` in `src/storage/postgres-migrations.ts`. Postgres checks both the migration ID and its name against `expectedHistory`, so a renumber must change both.
+  - Postgres: `0015_comment_registered_agent` in `src/storage/postgres-migrations.ts`. The migrator reads the number and the name from that key separately and checks applied rows against `expectedHistory`. A renumber keeps the name `comment_registered_agent` and changes three places: the loader key, the `migration_id` in `expectedHistory`, and `requiredPostgresSchemaVersion`.
   - Cloudflare D1: schema 13 in `deploy/cloudflare/src/d1-migrations.ts`, which tolerates an existing column.
 - **Ports:** none yet.
 
@@ -98,7 +98,7 @@ Each entry gives the PR, the requirement IDs, the main files and any Ports notes
 
 ## Why merge, not replay
 
-Decided 2026-12-18. Thomas's T3 Code fork replays each feature branch onto each upstream nightly tag (its `fork/port.sh`). That suits a fork whose features touch separate files and whose upstream ships often. This fork differs:
+Decided 2026-12-18. Thomas's T3 Code fork replays each feature branch onto selected upstream nightly tags (its `fork/port.sh`). That suits a fork whose features touch separate files and whose upstream ships often. This fork differs:
 
 - Upstream has shipped four tagged releases (0.1.0 to 0.1.2 in September 2026, 0.2.0 in December), so replay scripts would sit unused between syncs.
 - Fork features overlap in the same files (see [Hotspots](#hotspots)). A merge resolves each shared file once per sync; a replay would resolve it once per feature, then again when combining.
