@@ -30,7 +30,7 @@ import {formatTimestamp} from "@/lib/presentation";
 import {reviewAnchorSchema} from "@/review-frame/protocol";
 
 import {CommentAvatar} from "./october/comment-avatar.tsx";
-import {AgentAuthorTag} from "./review-author.tsx";
+import {AgentAuthorTag, isAgentAuthor} from "./review-author.tsx";
 import {ReviewReply} from "./review-reply.tsx";
 import {ReviewDraftComposer} from "./review-draft-composer.tsx";
 import {SelectionComposer, selectionExcerpt, type SelectionEditor} from "./review-selection.tsx";
@@ -412,12 +412,15 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
             const lost = view !== "sent" && thread.state === "open" && target !== null
               && session.activePath === thread.path && unanchored.has(thread.id);
             const number = numbering.get(thread.id);
-            // Fork (October design): an open comment whose latest reply came
-            // from a registered agent (matched by principal) asks for a check.
+            // Fork (October design): an open thread whose latest reply an
+            // agent wrote asks for a check, in every view. It reads the
+            // recorded reply author, so it outlives the agent's connection.
             const lastReply = replies.at(-1);
-            const replyingAgent = view === "sent" || thread.state !== "open" || lastReply === undefined
-              ? undefined
-              : agents?.find(({principalId: agentPrincipal}) => agentPrincipal === lastReply.author.principalId);
+            const agentReply = thread.state === "open" && lastReply !== undefined && isAgentAuthor(lastReply.author)
+              ? lastReply
+              : undefined;
+            // Matches the card's Resolve action below.
+            const canResolve = view !== "sent" && canComment;
             const updated = new Date(thread.updatedAt);
             return (
               <li key={thread.id}>
@@ -456,9 +459,9 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                       </button>
                     )}
                     <p>{thread.body}</p>
-                    {replyingAgent === undefined ? null : (
+                    {agentReply === undefined ? null : (
                       <p className="as-comment-card__state">
-                        {replyingAgent.displayName} replied — check it and resolve
+                        {agentReply.author.displayName} replied{canResolve ? " — check it and resolve" : ""}
                       </p>
                     )}
                     <footer>
