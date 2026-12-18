@@ -48,7 +48,7 @@ Run `pnpm verify:iteration`. Report any requirement that is still specified but 
 
 ## Fork design layer
 
-- Review's look comes from the fork's October layer in `apps/web/src/review/october/`, which `apps/web/src/review/main.tsx` loads after `review.css`, so it overrides upstream styles of equal specificity. Read `docs/fork-design.md` before restyling Review, syncing upstream Review styles or bumping `@plannotator/ui` (its patch carries the amber comment colours).
+- Review's look comes from the fork's October layer in `apps/web/src/review/october/`, which `apps/web/src/review/main.tsx` loads after `review.css`, so it overrides upstream styles of equal specificity. Settings loads as its own chunk after that, so `october/settings.css` is imported by `review-settings.tsx` after the upstream settings styles; put Settings overrides there, not in `october/index.css`. Read `docs/fork-design.md` before restyling Review, syncing upstream Review styles or bumping `@plannotator/ui` (its patch carries the amber comment colours).
 
 ## Scoped instructions
 
