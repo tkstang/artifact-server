@@ -57,6 +57,7 @@ import {
 import {accessSettingLabel, formatRelativeTime, formatTimestamp} from "@/lib/presentation";
 import {CatalogBrowser, InlineState} from "./review-catalog.tsx";
 import {useArtifactCatalog} from "./use-artifact-catalog.ts";
+import {useEmptyProject} from "./october/use-empty-project.ts";
 import artifactServerAnimationUrl from "./assets/artifact-server.svg";
 import {ArtifactMark} from "./artifact-mark.tsx";
 import {useReviewComments} from "./use-review-comments.ts";
@@ -483,25 +484,9 @@ function ArtifactReview({
     && !catalog.loading && catalog.error === null;
   const filteredOut = outsideResults && catalog.constrained && catalog.nextCursor === null;
   // Fork (October design): an empty project says so once, in the catalog.
-  // The canvas stays quiet and the docked inspector steps aside until the
-  // first artifact arrives.
-  const projectEmpty = projectId !== "" && selectedArtifactId === null && !catalog.loading
-    && catalog.error === null && catalog.items.length === 0 && !catalog.constrained;
-  const wasProjectEmpty = useRef(false);
-  const inspectorClosedForEmpty = useRef(false);
-  useEffect(() => {
-    // Act on the change only, so the inspector can still be opened by hand.
-    if (projectEmpty === wasProjectEmpty.current) return;
-    wasProjectEmpty.current = projectEmpty;
-    if (projectEmpty) {
-      if (!inspectorOpen) return;
-      inspectorClosedForEmpty.current = true;
-      setInspectorOpen(false);
-    } else if (inspectorClosedForEmpty.current) {
-      inspectorClosedForEmpty.current = false;
-      if (!window.matchMedia("(max-width: 1180px)").matches) setInspectorOpen(true);
-    }
-  }, [inspectorOpen, projectEmpty, setInspectorOpen]);
+  // The canvas stays quiet and the docked inspector steps aside until a
+  // load finds the first artifact.
+  const projectEmpty = useEmptyProject({catalog, projectId, selectedArtifactId, setInspectorOpen});
 
   useEffect(() => {
     if (selectedArtifactId === null || projectId === "") {
