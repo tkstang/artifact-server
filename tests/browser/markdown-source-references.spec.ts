@@ -35,6 +35,9 @@ async function commentOn(page: Page, target: Locator, body: string): Promise<voi
 
 /** Drag a text selection from the start of one element to the end of another. */
 async function dragSelect(page: Page, from: Locator, to: Locator): Promise<void> {
+  // A drag that starts at the frame's edge autoscrolls and extends the
+  // selection, so the start is centred in the frame first.
+  await from.evaluate((element) => element.scrollIntoView({block: "center"}));
   const start = await from.boundingBox();
   const end = await to.boundingBox();
   if (start === null || end === null) throw new Error("A selection end has no layout box.");
