@@ -68,7 +68,7 @@ states are untouched.
 
 | ID | Behavior |
 | --- | --- |
-| SND-001 | The comments panel loads every comment page and shows all threads; the send control's count equals the exact number of open, undispatched threads on the version; with one connected agent, one click dispatches all of them, and the Sent filter, the Addressed badge after resolution, cancel returning threads to open, and pin removal all behave as the retired `dispatch-send` proof asserted. |
+| SND-001 | The comments panel loads every comment page and shows all threads; the send control's count equals the exact number of open, undispatched threads on the version; with one connected agent, one click dispatches all of them, and the Sent filter, the Addressed badge after resolution, cancel returning threads to open, and pin removal all behave as the retired `dispatch-send` proof asserted; when Open is empty because an agent still holds sent comments, it says how many each recipient agent still has and offers **View sent**; it says all comments are resolved only after the sent list has loaded and no comment is still with an agent. |
 | SND-002 | The control is tier-aware and honest: disabled with the stated reason when no agent is connected and when the remembered default has disconnected (no silent fall-through); with several agents a remembered default sends on one click and the caret menu switches it; a mailbox-tier target sends and labels the queue truthfully; `N = 0` disables. |
 
 ## 6. Cost
