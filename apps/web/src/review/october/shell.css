@@ -382,6 +382,21 @@
   padding-inline: 0.5rem;
 }
 
+/* Footer: "Version 3 of 3 · 1 file" beside the version tools. */
+.as-preview-footer__version {
+  color: var(--as-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  margin-inline-end: 0.25rem;
+  white-space: nowrap;
+}
+
+@container preview-panel (max-width: 44rem) {
+  .as-preview-footer__version {
+    display: none;
+  }
+}
+
 /* Touch: the compact October sizes above apply to fine pointers only. A
    coarse pointer keeps upstream's 44px targets. */
 @media (pointer: coarse) {
