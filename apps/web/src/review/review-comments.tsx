@@ -13,6 +13,7 @@ import {HugeiconsIcon} from "@hugeicons/react";
 
 import {
   api,
+  type AgentDispatch,
   type AgentPresence,
   type CommentThread,
 } from "@/api/client";
@@ -30,13 +31,13 @@ import {formatTimestamp} from "@/lib/presentation";
 import {reviewAnchorSchema} from "@/review-frame/protocol";
 
 import {CommentAvatar} from "./october/comment-avatar.tsx";
-import {AgentAuthorTag, isAgentAuthor} from "./review-author.tsx";
+import {AuthorTag, isAgentAuthor} from "./review-author.tsx";
 import {ReviewReply} from "./review-reply.tsx";
 import {ReviewDraftComposer} from "./review-draft-composer.tsx";
 import {SelectionComposer, selectionExcerpt, type SelectionEditor} from "./review-selection.tsx";
 import {useCommentViewport} from "./use-comment-viewport.ts";
 import type {ReviewCommentSession} from "./use-review-comments.ts";
-import {useSentComments} from "./use-sent-comments.ts";
+import {threadIsWithAgent, useSentComments} from "./use-sent-comments.ts";
 
 function agentPresenceSummary(agents: readonly AgentPresence[] | null): string {
   if (agents === null) return "Checking presence…";
@@ -52,6 +53,10 @@ type CommentView = "all" | "open" | "resolved" | "sent";
 
 const commentViews = ["open", "all", "resolved", "sent"] as const satisfies readonly CommentView[];
 
+function holderName(dispatch: AgentDispatch): string {
+  return dispatch.agentDisplayName.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
+}
+
 export interface ReviewCommentsInspectorHandle {
   readonly reload: () => Promise<void>;
   readonly compose: () => void;
@@ -65,6 +70,8 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   readonly canComment: boolean;
   readonly principalId: string;
   readonly session: ReviewCommentSession;
+  /** False while a closed drawer keeps the panel mounted but out of sight. */
+  readonly shown?: boolean;
   readonly versionId: string | null;
 }>(function ReviewCommentsInspector({
   canDeleteAny,
@@ -73,6 +80,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   editor,
   principalId,
   session,
+  shown = true,
   versionId,
 }, ref) {
   const unanchored = new Set(session.unanchoredIds);
@@ -87,11 +95,12 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   const {
     error: sentError,
     load: loadSent,
+    loaded: sentLoaded,
     loading: sentLoading,
     receipts,
     replies: sentReplies,
     threads: sentThreads,
-  } = useSentComments(session, versionId, view === "sent");
+  } = useSentComments(session, versionId, view === "sent", shown && view === "open");
   const selectedCard = useRef<HTMLElement>(null);
   const commentsRoot = useRef<HTMLDivElement>(null);
   useCommentViewport(commentsRoot);
@@ -163,6 +172,31 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
     return state === "canceled" || state === "failed";
   });
   const resolvedThreads = session.threads.filter((thread) => thread.state === "resolved");
+  // Until held threads load, Open cannot tell sent comments from resolved ones.
+  const sentKnown = sentLoaded && sentError === null;
+  const holders = new Map<string, {readonly count: number; readonly dispatch: AgentDispatch}>();
+  for (const thread of sentKnown ? sentThreads : []) {
+    const receipt = receipts.get(thread.id);
+    if (receipt === undefined || !threadIsWithAgent(thread, receipt)) continue;
+    holders.set(receipt.agentId, {count: (holders.get(receipt.agentId)?.count ?? 0) + 1, dispatch: receipt});
+  }
+  // Tell same-name recipients apart by folder, or by a short id once an agent is gone.
+  const holderLabel = (dispatch: AgentDispatch): string => {
+    const shared = [...holders.values()].some((other) =>
+      other.dispatch.agentId !== dispatch.agentId && holderName(other.dispatch) === holderName(dispatch)
+    );
+    if (!shared) return dispatch.agentDisplayName;
+    const agent = agents?.find(({id}) => id === dispatch.agentId);
+    return `${dispatch.agentDisplayName} · ${agent === undefined ? dispatch.agentId.slice(-8) : destination.directory(agent)}`;
+  };
+  const [firstHolder, ...otherHolders] = [...holders.values()]
+    .map(({count, dispatch}) => ({count, label: holderLabel(dispatch)}))
+    .toSorted((left, right) => right.count - left.count || left.label.localeCompare(right.label));
+  const withAgentSummary = firstHolder === undefined ? null
+    : `No open comments. ${firstHolder.count === 1 ? "1 comment is" : `${firstHolder.count} comments are`} with ${
+      firstHolder.label}${otherHolders.map(({count, label}) => `, ${count} with ${label}`).join("")}.`;
+  const allResolved = sentKnown && sentThreads.every(({state}) => state === "resolved")
+    && resolvedThreads.length + sentThreads.length > 0;
   const visibleThreads = view === "sent"
     ? sentThreads
     : view === "all"
@@ -399,9 +433,17 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
               ? "No comments on this version yet."
               : view === "sent"
                 ? "No sent comments on this version."
-                : view === "open" && resolvedThreads.length > 0
-                  ? "All comments on this version are resolved."
-                  : `No ${view} comments on this version.`}
+                : view === "open" && withAgentSummary !== null
+                  ? withAgentSummary
+                  : view === "open" && allResolved
+                    ? "All comments on this version are resolved."
+                    : `No ${view} comments on this version.`}
+            {view === "open" && withAgentSummary !== null ? (
+              <>
+                {" "}
+                <button className="as-button" onClick={showSent} type="button">View sent</button>
+              </>
+            ) : null}
           </p>
         ) : null}
         <ol className="as-comment-list">
@@ -439,7 +481,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                   <header>
                     <CommentAvatar displayName={thread.author.displayName} />
                     <strong title={thread.author.displayName}>{thread.author.displayName}</strong>
-                    <AgentAuthorTag author={thread.author} />
+                    <AuthorTag author={thread.author} />
                     <time dateTime={thread.updatedAt} title={formatTimestamp(thread.updatedAt)}>
                       {updated.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"})}
                     </time>

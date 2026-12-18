@@ -502,7 +502,7 @@ describe("Cloudflare D1 agent dispatch", () => {
       try {
         expect(schemaVersionRowSchema.parse(upgraded.prepare(
           "SELECT version FROM artifact_server_schema WHERE component = 'runtime'",
-        ).get()).version).toBe(12);
+        ).get()).version).toBe(13);
         expect(z.array(tableColumnRowSchema)
           .parse(upgraded.prepare("PRAGMA table_info(comment_threads)").all())
           .map(({name}) => name)).toContain("dispatch_id");
@@ -517,6 +517,72 @@ describe("Cloudflare D1 agent dispatch", () => {
     } finally {
       await upgradeWorker.stop();
       await rm(upgradeDirectory, {force: true, recursive: true});
+    }
+  }, 180_000);
+  it("records registered-agent authorship at write time on D1 and keeps it after the agent disconnects", async () => {
+    const authorshipDirectory = await mkdtemp(
+      join(tmpdir(), "artifact-server-cloudflare-authorship-"),
+    );
+    let authorshipWorker = await startWorker(authorshipDirectory);
+    try {
+      const published = await publishArtifact(
+        authorshipWorker,
+        "authorship-publish-1",
+      );
+      const earlier = await createThread(
+        authorshipWorker,
+        published,
+        "Written before agents were recorded.",
+      );
+      await authorshipWorker.stop();
+
+      // A revision-12 database holds comments with no recorded authorship.
+      const d1File = await findD1DatabaseFile(authorshipDirectory);
+      const database = new DatabaseSync(d1File);
+      try {
+        database.exec(`
+          ALTER TABLE comment_replies DROP COLUMN author_registered_agent;
+          ALTER TABLE comment_threads DROP COLUMN author_registered_agent;
+          UPDATE artifact_server_schema SET version = 12 WHERE component = 'runtime';
+        `);
+      } finally {
+        database.close();
+      }
+
+      authorshipWorker = await startWorker(authorshipDirectory);
+      expect((await authorshipWorker.fetch(`${origin}/ready`)).status).toBe(200);
+      expect((await readThreadAuthors(authorshipWorker, published, earlier)).thread)
+        .toEqual({principalKind: "service", registeredAgent: false});
+
+      const agent = await registerAgent(authorshipWorker, {
+        connectionKey: "connection-key-authorship",
+        displayName: "authorship",
+        workingDirectory: "/work/authorship",
+      });
+      const written = await createThread(
+        authorshipWorker,
+        published,
+        "Written by a registered agent.",
+      );
+      await createReply(authorshipWorker, published, written, "Agent follow-up.");
+      const disconnected = await request(
+        authorshipWorker,
+        `/api/v1/agents/${agent.id}/disconnect`,
+        {method: "POST"},
+      );
+      expect(disconnected.status).toBe(204);
+      await createReply(authorshipWorker, published, written, "After disconnecting.");
+
+      expect(await readThreadAuthors(authorshipWorker, published, written)).toEqual({
+        replies: [
+          {principalKind: "service", registeredAgent: true},
+          {principalKind: "service", registeredAgent: false},
+        ],
+        thread: {principalKind: "service", registeredAgent: true},
+      });
+    } finally {
+      await authorshipWorker.stop();
+      await rm(authorshipDirectory, {force: true, recursive: true});
     }
   }, 180_000);
 });
@@ -714,6 +780,49 @@ async function createThread(
     {body: JSON.stringify({body}), idempotencyKey: `thread-${key}`, method: "POST"},
   );
   return (await readBody(response, threadCreationSchema)).thread.id;
+}
+
+const recordedAuthorSchema = z.object({
+  principalKind: z.enum(["human", "service"]),
+  registeredAgent: z.boolean(),
+});
+const threadAuthorsSchema = z.object({
+  replies: z.array(z.object({author: recordedAuthorSchema}).loose()),
+  thread: z.object({author: recordedAuthorSchema}).loose(),
+}).loose();
+
+async function createReply(
+  target: Unstable_DevWorker,
+  published: z.infer<typeof publicationSchema>,
+  threadId: string,
+  body: string,
+): Promise<void> {
+  const key = createHash("sha256").update(body).digest("hex").slice(0, 20);
+  const response = await request(
+    target,
+    `/api/v1/artifacts/${published.artifact.id}/comments/${threadId}/replies` +
+      `?projectId=${published.artifact.projectId}`,
+    {body: JSON.stringify({body}), idempotencyKey: `reply-${key}`, method: "POST"},
+  );
+  expect(response.status).toBe(201);
+}
+
+/** The recorded authorship of one thread and its replies, oldest reply first. */
+async function readThreadAuthors(
+  target: Unstable_DevWorker,
+  published: z.infer<typeof publicationSchema>,
+  threadId: string,
+) {
+  const response = await request(
+    target,
+    `/api/v1/artifacts/${published.artifact.id}/comments/${threadId}` +
+      `?projectId=${published.artifact.projectId}`,
+  );
+  const details = await readBody(response, threadAuthorsSchema);
+  return {
+    replies: details.replies.map(({author}) => author),
+    thread: details.thread.author,
+  };
 }
 
 async function setThreadState(

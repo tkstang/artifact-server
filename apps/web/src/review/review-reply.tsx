@@ -9,7 +9,7 @@ import {CommentComposer} from "@/components/comments/comment-composer";
 import {maximumCommentBodyCharacters} from "@/components/comments/comment-limits";
 import {formatTimestamp} from "@/lib/presentation";
 import {CommentAvatar} from "./october/comment-avatar.tsx";
-import {AgentAuthorTag} from "./review-author.tsx";
+import {AuthorTag} from "./review-author.tsx";
 
 export function ReviewReply({
   canDeleteAny,
@@ -67,7 +67,7 @@ export function ReviewReply({
       <header>
         <CommentAvatar displayName={author} />
         <strong title={author}>{author}</strong>
-        <AgentAuthorTag author={reply.author} />
+        <AuthorTag author={reply.author} />
         <time dateTime={reply.updatedAt} title={formatTimestamp(reply.updatedAt)}>
           {updated.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"})}
         </time>

@@ -2756,7 +2756,7 @@ requirements:
     owner: artifact-comments
     source: {file: artifact-comments-spec.md, anchor: conformance-requirements-to-add}
     acceptance:
-      behavior: {id: CMT-015-B, description: "Open one review route and observe no management shell, the exact artifact and version in one compact bar, the artifact receiving the remaining viewport, comments and version navigation opening only when requested, a version-specific share action, and an explicit focus-mode exit."}
+      behavior: {id: CMT-015-B, description: "Open one review route and observe no management shell, the exact artifact and version in one compact bar, which focus mode keeps with a past version marked and a long title truncated to one line on a phone, moving it into the comments sheet header while that sheet is open on a phone, the artifact receiving the remaining viewport, comments and version navigation opening only when requested, a version-specific share action, and an explicit focus-mode exit."}
       failure: {id: CMT-015-F, description: "At a narrow viewport, opening comments or version navigation overlays the artifact instead of shrinking it, closing the surface restores the artifact, and focus mode never removes its visible exit control."}
     deployments: *all
     status: behavior_verified
@@ -2765,28 +2765,28 @@ requirements:
       - deployment: local
         tests: [CMT-015-B, CMT-015-F]
         result: pass
-        run: project/evidence/browser.json
-        recorded_at: "2026-08-23T23:50:31.798Z"
+        run: project/evidence/cmt-015-focus-identity-browser.json
+        recorded_at: "2026-12-18T02:33:05.567Z"
 
   # Fork-local requirement (tkstang/artifact-server); not part of upstream.
   - id: THM-001
     kind: behavior
-    behavior: With no stored theme choice, Review and its review frame open in dawn on a light system color scheme and moon on a dark one; a stored choice always wins and every toggle is stored.
+    behavior: With no stored theme choice, Review and its review frame open in dawn on a light system color scheme and moon on a dark one; a stored choice always wins and every toggle is stored. In either theme, the frame paints a white canvas behind whatever an HTML artifact leaves transparent, as its own browser tab would, so a page without a background shows default text on white; an authored opaque background paints over it, an authored dark color scheme gets the browser's dark canvas, and a partly transparent background blends with white.
     owner: web-application
     source: {file: artifact-server-product-spec.html, anchor: system-theme}
     acceptance:
-      behavior: {id: THM-001-B, description: "A first visit on a light scheme opens dawn and on a dark scheme opens moon, with the review frame matching and axe passing; a toggled choice is stored and beats the opposite system scheme after reload."}
+      behavior: {id: THM-001-B, description: "A first visit on a light scheme opens dawn and on a dark scheme opens moon, with the review frame matching and axe passing; a toggled choice is stored and beats the opposite system scheme after reload; in moon and dawn an HTML page with no background paints white behind black default text, while an authored background and an authored dark color scheme stay as authored in moon."}
       failure: {id: THM-001-F, description: "An unrecognized stored value and storage that throws both fall back to the system scheme without page errors, and the toggle still works for the tab."}
     deployments: *all
     status: behavior_verified
-    proof_gap: Local Chromium evidence uses Playwright color-scheme emulation. Review stores the theme it opens with, as upstream did, so a later system change applies only after the stored value is cleared. Team-deployment evidence remains unrecorded.
+    proof_gap: Local Chromium evidence uses Playwright color-scheme emulation. Partly transparent authored backgrounds are not covered by a browser test. Review stores the theme it opens with, as upstream did, so a later system change applies only after the stored value is cleared. Team-deployment evidence remains unrecorded.
     depends_on: [CMT-015]
     evidence:
       - deployment: local
         tests: [THM-001-B, THM-001-F]
         result: pass
         run: project/evidence/thm-001-system-theme-browser.json
-        recorded_at: "2026-12-16T21:50:46.622Z"
+        recorded_at: "2026-12-18T02:09:45.543Z"
 
   - id: CMT-016
     kind: behavior
@@ -2872,22 +2872,22 @@ requirements:
   # Fork-local requirement (tkstang/artifact-server); not part of upstream.
   - id: ATG-001
     kind: behavior
-    behavior: Review shows a visible, accessible Agent tag beside the author of every comment thread and reply written by a service principal, decided by the recorded principal kind rather than agent presence or the author's name.
+    behavior: Review shows a visible, accessible Agent tag beside the author of every comment thread and reply written by a registered agent, decided by a registered-agent record the server stores when the comment is written, and a muted Via API key label for other service-principal keys; member keys and people get neither, and the record never changes after the agent disconnects or its registration is deleted.
     owner: web-application
     source: {file: artifact-server-product-spec.html, anchor: agent-author-tag}
     acceptance:
-      behavior: {id: ATG-001-B, description: "A service-principal thread and reply show the Agent tag beside the name while a person's reply does not; the name stays the author's text and control names, the tag passes axe in dawn and moon, and at 390 px a long agent name on a thread and on a reply, whose header also holds its actions button, truncates inside its card while the tag stays beside it and in view."}
-      failure: {id: ATG-001-F, description: "A comment written with a key named Agent, issued to a member named Agent Smith, is not tagged, and a service-principal comment is tagged although no agent has ever connected."}
+      behavior: {id: ATG-001-B, description: "A registered agent's thread and reply record registeredAgent and show the Agent tag beside the name, keeping both after the agent disconnects and its registration is deleted; another service key's reply reads Via API key without the tag and a person's reply shows neither; the name stays the author's text and control names, the labels pass axe in dawn and moon, and at 390 px a long agent name on a thread and on a reply, and a long service-key name on a reply, truncate inside their cards while the Agent tag or Via API key label stays beside the name and in view beside the reply's actions button."}
+      failure: {id: ATG-001-F, description: "A comment written with a key named Agent, issued to a member named Agent Smith, gets neither label; a service key whose agent disconnected, or stopped polling past the registration retention, before the write is recorded as not an agent and reads Via API key; registering later never tags earlier comments; and another principal's live agent tags nothing."}
     deployments: *all
     status: behavior_verified
-    proof_gap: Local Chromium evidence proves the tag on thread cards and replies in both themes and at 390 px. Review has no margin notes, and dispatch receipts name the recipient agent rather than a comment author, so neither shows the tag. Team-deployment evidence remains unrecorded.
-    depends_on: [CMT-019]
+    proof_gap: Local Chromium evidence proves the Agent tag on thread cards and replies and the Via API key label on replies, in both themes and at 390 px; no browser test shows Via API key on a top-level thread card, and the conformance suite proves the write-time record on SQLite. Each backend checks the registration inside the comment insert itself; no test forces a disconnect between check and write, because there is no separate check to interleave. The Cloudflare D1 runtime suite proves the record and its column migration locally, but not two isolates racing to add the column. The external-storage runtime suite proves the record and migration 15 on Postgres with Docker, with no ledger evidence file of its own. Review has no margin notes, dispatch receipts name the recipient agent rather than a comment author, and resolver attribution and dispatch senders do not carry the record, so none of them shows a label. Team-deployment evidence remains unrecorded.
+    depends_on: [CMT-019, DSP-001]
     evidence:
       - deployment: local
         tests: [ATG-001-B, ATG-001-F]
         result: pass
         run: project/evidence/atg-001-agent-author-tag-browser.json
-        recorded_at: "2026-12-16T22:53:19.974Z"
+        recorded_at: "2026-12-18T02:24:40.595Z"
 
   - id: CMT-020
     kind: constraint
@@ -3487,18 +3487,18 @@ requirements:
     owner: web-application
     source: {file: send-all-spec.md, anchor: conformance-ids-reserved-ledger-entries-land-with-the-build}
     acceptance:
-      behavior: {id: SND-001-B, description: "Load more than one API page of comments, send every open undispatched thread in one human action, and observe the exact count, complete Sent filter, Addressed state after resolution, pin removal, and canceled sends returning their threads to the open list."}
-      failure: {id: SND-001-F, description: "Pagination cannot lower the displayed count or omit a thread from send-all, and a sent thread cannot remain pinned or in the open list while a canceled thread cannot remain hidden."}
+      behavior: {id: SND-001-B, description: "Load more than one API page of comments, send every open undispatched thread in one human action, and observe the exact count, complete Sent filter, an empty Open filter that counts the comments each recipient agent still holds (telling same-name recipients apart by folder, or by a short agent id once a recipient leaves presence), offers View sent, retries a failed sent-list load, and updates as agents resolve delivered comments, Addressed state after resolution, pin removal, and canceled sends returning their threads to the open list."}
+      failure: {id: SND-001-F, description: "Pagination cannot lower the displayed count or omit a thread from send-all, a sent thread cannot remain pinned or in the open list, an empty Open filter cannot call comments resolved while they are still with an agent or before the sent list has loaded, even when another thread is resolved, and a canceled thread cannot remain hidden."}
     deployments: [local]
     status: behavior_verified
-    proof_gap: Local browser evidence uses one principal and exercises 101 comments as exactly two server-bounded dispatches; larger counts, more than two batches, and other deployments remain unrecorded.
+    proof_gap: Local browser evidence uses one principal and exercises 101 comments as exactly two server-bounded dispatches; larger counts, more than two batches, and other deployments remain unrecorded. Browser evidence delays and then fails the first sent-list request. It does not prove that delivered-only refreshes stop while the focus-mode Comments drawer is closed, because that needs a timing-sensitive absence-of-request check.
     depends_on: [CMT-012, DSP-004, PRS-004]
     evidence:
       - deployment: local
         tests: [SND-001-B, SND-001-F]
         result: pass
-        run: project/evidence/browser.json
-        recorded_at: "2026-08-26T18:29:39.022Z"
+        run: project/evidence/snd-001-send-all-browser.json
+        recorded_at: "2026-12-18T02:16:44.673Z"
 
   - id: SND-002
     kind: behavior

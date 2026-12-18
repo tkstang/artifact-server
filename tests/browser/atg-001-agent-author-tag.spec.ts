@@ -2,13 +2,14 @@ import {AxeBuilder} from "@axe-core/playwright";
 import {expect, test, type Locator, type Page} from "@playwright/test";
 import {z} from "zod";
 
-import {issueApiKey, signInAdministrator} from "../support/agent-dispatch.js";
+import {ApiClient, issueApiKey, signInAdministrator} from "../support/agent-dispatch.js";
 import {publishNew} from "../support/publishing.js";
 import {startBrowserFixture, stopBrowserFixture, type BrowserFixture} from "./browser-fixture.js";
 import {createReplyOverApi, createThreadOverApi} from "./comment-api.js";
 
 // Fork-local requirement ATG-001: Review marks comments and replies written
-// by an agent (a service principal) with a visible "Agent" tag.
+// by a registered agent with a visible "Agent" tag, decided when the comment
+// was written. Other service-principal keys read "Via API key".
 
 async function publishDiscussion(fixture: BrowserFixture) {
   const {body} = await publishNew(fixture.server, fixture.installation, {
@@ -23,11 +24,34 @@ async function publishDiscussion(fixture: BrowserFixture) {
 }
 
 const commentCapabilities = ["artifact:read", "comment:write"] as const;
+const agentCapabilities = ["agent:connect", ...commentCapabilities] as const;
 
-/** Issue a service key: an agent's credential, which writes as a service principal. */
+/** Issue a service key that writes as a service principal and registers no agent. */
 async function issueServiceKey(fixture: BrowserFixture, name: string): Promise<string> {
   const administrator = await signInAdministrator(fixture.server, fixture.installation);
   return issueApiKey(fixture.server, administrator, commentCapabilities, name);
+}
+
+/** Issue a service key and register an agent with it, as a bridge does. */
+async function connectAgent(
+  fixture: BrowserFixture,
+  name: string,
+): Promise<{readonly agentId: string; readonly client: ApiClient; readonly token: string}> {
+  const administrator = await signInAdministrator(fixture.server, fixture.installation);
+  const token = await issueApiKey(fixture.server, administrator, agentCapabilities, name);
+  const client = new ApiClient(fixture.server, token);
+  const agent = await client.registerAgent({
+    connectionKey: `${name.toLowerCase().replaceAll(/\W+/gu, "-")}-connection`,
+    displayName: name,
+    workingDirectory: "/work/estuary",
+  });
+  return {agentId: agent.id, client, token};
+}
+
+/** The bridge's courtesy teardown at session end, which deletes the registration. */
+async function disconnectAgent(agent: {readonly agentId: string; readonly client: ApiClient}) {
+  const response = await agent.client.fetch(`/api/v1/agents/${agent.agentId}/disconnect`, {method: "POST"});
+  expect(response.status).toBe(204);
 }
 
 /** Admit a member and issue a key that acts as that member. */
@@ -55,11 +79,11 @@ async function issueMemberKey(
   return issueApiKey(fixture.server, administrator, commentCapabilities, name, memberId);
 }
 
-/** Where a long author name and its Agent tag land in one comment header. */
+/** Where a long author name and its Agent or Via API key label land in one comment header. */
 async function authorRowLayout(header: Locator) {
   return header.evaluate((node) => {
     const name = node.querySelector(":scope > strong");
-    const tag = node.querySelector(":scope > [data-author-kind='agent']");
+    const tag = node.querySelector(":scope > [data-author-kind]");
     if (name === null || tag === null) throw new Error("Missing author name or tag.");
     const nameBox = name.getBoundingClientRect();
     const tagBox = tag.getBoundingClientRect();
@@ -88,45 +112,67 @@ async function expectAccessible(page: Page): Promise<void> {
   expect(result.violations).toEqual([]);
 }
 
-test("ATG-001-B: agent-written comments and replies carry an accessible Agent tag in both themes and at 390 px", async ({browser}) => {
+test("ATG-001-B: a registered agent's comments carry an accessible Agent tag, other service keys read Via API key, in both themes and at 390 px", async ({browser}) => {
   const fixture = await startBrowserFixture(browser);
   const {page} = fixture;
   try {
     const subject = await publishDiscussion(fixture);
-    // The installation API token is a service principal, the kind agents hold.
+    const pi = await connectAgent(fixture, "Pi");
     const thread = await createThreadOverApi(fixture, {
-      ...subject, body: "Check the tide", idempotencyKey: "atg-001-agent-thread",
+      ...subject, body: "Check the tide", idempotencyKey: "atg-001-agent-thread", token: pi.token,
     });
     expect(thread.author.principalKind).toBe("service");
     await createReplyOverApi(fixture, {
       artifactId: subject.artifactId, body: "Tide checked at noon",
-      idempotencyKey: "atg-001-agent-reply", threadId: thread.id,
+      idempotencyKey: "atg-001-agent-reply", threadId: thread.id, token: pi.token,
+    });
+    // A service key that never registered an agent, like a seeded reviewer.
+    const mayaToken = await issueServiceKey(fixture, "Maya Chen");
+    await createReplyOverApi(fixture, {
+      artifactId: subject.artifactId, body: "Gauge matches the log",
+      idempotencyKey: "atg-001-maya-reply", threadId: thread.id, token: mayaToken,
     });
     const longName = "Coastal survey release automation for the northern estuary";
-    const longToken = await issueServiceKey(fixture, longName);
+    const longAgent = await connectAgent(fixture, longName);
     const longThread = await createThreadOverApi(fixture, {
-      ...subject, body: "Long-named agent note", idempotencyKey: "atg-001-long-thread", token: longToken,
+      ...subject, body: "Long-named agent note", idempotencyKey: "atg-001-long-thread", token: longAgent.token,
     });
     await createReplyOverApi(fixture, {
       artifactId: subject.artifactId, body: "Long-named agent reply",
-      idempotencyKey: "atg-001-long-answer", threadId: longThread.id, token: longToken,
+      idempotencyKey: "atg-001-long-answer", threadId: longThread.id, token: longAgent.token,
+    });
+    const longKeyName = "Estuary gauge calibration export for the harbour office";
+    await createReplyOverApi(fixture, {
+      artifactId: subject.artifactId, body: "Long-named key reply",
+      idempotencyKey: "atg-001-long-key-answer", threadId: longThread.id,
+      token: await issueServiceKey(fixture, longKeyName),
     });
 
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto(subject.url);
     const card = page.getByRole("article").filter({hasText: "Check the tide"});
     const threadHeader = card.locator(":scope > header");
-    await expect(threadHeader.locator("strong")).toHaveText(thread.author.displayName);
+    await expect(threadHeader.locator("strong")).toHaveText("Pi");
     const threadTag = threadHeader.locator("[data-author-kind='agent']");
     await expect(threadTag).toBeVisible();
     await expect(threadTag).toHaveText(", Agent");
     // Assistive technology reads the name, then "Agent" as separate text.
     await expect(threadHeader).toMatchAriaSnapshot(`
-      - strong: ${thread.author.displayName}
+      - strong: Pi
       - text: ", Agent"
     `);
 
-    // A person replying in Review is not tagged; the agent's reply is.
+    // The other service key's reply reads "Via API key" and is never tagged.
+    const mayaReply = card.getByRole("listitem").filter({hasText: "Gauge matches the log"});
+    const mayaHeader = mayaReply.locator("header");
+    await expect(mayaHeader.locator("[data-author-kind='api-key']")).toHaveText(", Via API key");
+    await expect(mayaHeader.locator("[data-author-kind='agent']")).toHaveCount(0);
+    await expect(mayaHeader).toMatchAriaSnapshot(`
+      - strong: Maya Chen
+      - text: ", Via API key"
+    `);
+
+    // A person replying in Review is not marked; the agent's reply is tagged.
     await card.getByRole("button", {name: "Reply", exact: true}).click();
     await card.getByRole("textbox", {name: "Reply", exact: true}).fill("Thanks, looks right");
     await card.getByRole("button", {name: "Post reply"}).click();
@@ -135,10 +181,7 @@ test("ATG-001-B: agent-written comments and replies carry an accessible Agent ta
     await expect(humanReply).toBeVisible();
     await expect(agentReply.locator("[data-author-kind='agent']")).toBeVisible();
     await expect(humanReply.locator("header strong")).toHaveText("Local administrator");
-    await expect(humanReply.locator("[data-author-kind='agent']")).toHaveCount(0);
-    // The tag adds text after the name; it never renames the author's controls.
-    await expect(agentReply.getByRole("button", {name: `Actions for reply by ${thread.author.displayName}`, exact: true}))
-      .toBeVisible();
+    await expect(humanReply.locator("[data-author-kind]")).toHaveCount(0);
 
     await expect(page.locator("html")).toHaveAttribute("data-review-theme", "moon");
     await expectAccessible(page);
@@ -163,6 +206,14 @@ test("ATG-001-B: agent-written comments and replies carry an accessible Agent ta
     await expect(longReplyTag).toBeInViewport({ratio: 1});
     await expect(longReply.getByRole("button", {name: `Actions for reply by ${longName}`, exact: true})).toBeInViewport({ratio: 1});
     expect(await authorRowLayout(longReplyHeader)).toEqual(fitsBesideTruncatedName);
+    // The wider "Via API key" label also stays beside a truncated long name.
+    const longKeyReply = longCard.getByRole("listitem").filter({hasText: "Long-named key reply"});
+    const longKeyHeader = longKeyReply.locator("header");
+    const longKeyLabel = longKeyHeader.locator("[data-author-kind='api-key']");
+    await longKeyLabel.scrollIntoViewIfNeeded();
+    await expect(longKeyLabel).toBeInViewport({ratio: 1});
+    await expect(longKeyReply.getByRole("button", {name: `Actions for reply by ${longKeyName}`, exact: true})).toBeInViewport({ratio: 1});
+    expect(await authorRowLayout(longKeyHeader)).toEqual(fitsBesideTruncatedName);
     await expectAccessible(page);
     // The narrow header hides the theme button; the stored preference selects moon.
     await page.evaluate(() => window.localStorage.setItem("artifact-review-theme", "moon"));
@@ -172,13 +223,16 @@ test("ATG-001-B: agent-written comments and replies carry an accessible Agent ta
     await expect(longTag).toBeInViewport({ratio: 1});
     await longReplyTag.scrollIntoViewIfNeeded();
     await expect(longReplyTag).toBeInViewport({ratio: 1});
+    await longKeyLabel.scrollIntoViewIfNeeded();
+    await expect(longKeyLabel).toBeInViewport({ratio: 1});
+    expect(await authorRowLayout(longKeyHeader)).toEqual(fitsBesideTruncatedName);
     await expectAccessible(page);
   } finally {
     await stopBrowserFixture(fixture);
   }
 });
 
-test("ATG-001-F: the tag follows the recorded principal kind, not the author's name or agent presence", async ({browser}) => {
+test("ATG-001-F: the tag is fixed when the comment is written, never by the author's name or later agent presence", async ({browser}) => {
   const fixture = await startBrowserFixture(browser);
   const {page} = fixture;
   try {
@@ -190,10 +244,16 @@ test("ATG-001-F: the tag follows the recorded principal kind, not the author's n
     await createThreadOverApi(fixture, {
       ...subject, body: "Written with a member key", idempotencyKey: "atg-001-member-thread", token: memberToken,
     });
+    // An agent writes, then its session ends and the registration is deleted.
+    const pi = await connectAgent(fixture, "Pi");
     await createThreadOverApi(fixture, {
-      ...subject, body: "Written by a disconnected agent", idempotencyKey: "atg-001-offline-agent",
+      ...subject, body: "Written before the agent left", idempotencyKey: "atg-001-offline-agent", token: pi.token,
     });
-    // No agent ever registered, so nothing about presence can supply the tag.
+    await disconnectAgent(pi);
+    // Written after the same key's agent left: no registration exists any more.
+    await createThreadOverApi(fixture, {
+      ...subject, body: "Written after the agent left", idempotencyKey: "atg-001-departed-key", token: pi.token,
+    });
     const agents = await fetch(`${fixture.server.baseUrl}/api/v1/agents?projectId=prj_default`, {
       headers: {Authorization: `Bearer ${fixture.installation.apiToken}`},
     });
@@ -203,9 +263,13 @@ test("ATG-001-F: the tag follows the recorded principal kind, not the author's n
     await page.goto(subject.url);
     const memberCard = page.getByRole("article").filter({hasText: "Written with a member key"});
     await expect(memberCard.locator(":scope > header strong")).toHaveText("Agent");
-    await expect(memberCard.locator("[data-author-kind='agent']")).toHaveCount(0);
-    const offlineCard = page.getByRole("article").filter({hasText: "Written by a disconnected agent"});
+    await expect(memberCard.locator(":scope > header [data-author-kind]")).toHaveCount(0);
+    const offlineCard = page.getByRole("article").filter({hasText: "Written before the agent left"});
     await expect(offlineCard.locator(":scope > header [data-author-kind='agent']")).toBeVisible();
+    const departedHeader = page.getByRole("article").filter({hasText: "Written after the agent left"})
+      .locator(":scope > header");
+    await expect(departedHeader.locator("[data-author-kind='api-key']")).toBeVisible();
+    await expect(departedHeader.locator("[data-author-kind='agent']")).toHaveCount(0);
   } finally {
     await stopBrowserFixture(fixture);
   }

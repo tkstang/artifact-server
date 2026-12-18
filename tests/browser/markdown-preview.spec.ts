@@ -218,7 +218,7 @@ test.describe("Native Markdown review", () => {
     } finally { await stopBrowserFixture(fixture); }
   });
 
-  test("MDV-003-B: bundled images, file and web links, and anchored comments stay version scoped", async ({browser}) => {
+  test("MDV-003-B CMT-015-B: bundled images, file and web links, and anchored comments stay version scoped, with Markdown tabs clear of full-screen controls", async ({browser}) => {
     const fixture = await startBrowserFixture(browser);
     try {
       const files = [
@@ -301,6 +301,47 @@ test.describe("Native Markdown review", () => {
       expect((bounds?.x ?? -1) + (bounds?.width ?? 0)).toBeLessThanOrEqual(375);
       await sourceTab.click();
       await expect(fixture.page.getByRole("button", {name: /Annotate mode|Interact mode/u})).toBeDisabled();
+
+      // On both sides of the wide layout, the tabs start at the top while the
+      // controls are shown, and the tabs and file label stay clear of hidden
+      // controls.
+      const previewTab = fixture.page.getByRole("tab", {name: "Preview", exact: true});
+      const hiddenControls = [
+        fixture.page.getByRole("button", {name: "Show viewer controls"}),
+        fixture.page.getByRole("button", {name: "Exit full screen"}),
+      ];
+      const dock = fixture.page.locator(".as-focus-controls-dock");
+      const fileLabel = fixture.page.getByText(/\.md · /u);
+      const checkTabs = async (width: number): Promise<void> => {
+        await fixture.page.setViewportSize({width, height: 800});
+        await expect.poll(async () => (await sourceTab.boundingBox())?.y).toBeLessThan(16);
+        // The narrow layout keeps Hide viewer controls under More.
+        if (width <= 1088) await fixture.page.getByRole("button", {name: "More"}).click();
+        await fixture.page.getByRole("button", {name: "Hide viewer controls"}).click();
+        await expect(dock).toHaveAttribute("data-collapsed", "true");
+        await expect(fileLabel).toBeVisible();
+        const [items, controls] = await Promise.all([
+          Promise.all([sourceTab, previewTab, fileLabel].map((item) => item.boundingBox())),
+          Promise.all(hiddenControls.map((control) => control.boundingBox())),
+        ]);
+        for (const item of items) {
+          expect(item).not.toBeNull();
+          for (const control of controls) {
+            const overlaps = item !== null && control !== null
+              && item.x < control.x + control.width && control.x < item.x + item.width
+              && item.y < control.y + control.height && control.y < item.y + item.height;
+            expect(overlaps).toBe(false);
+          }
+        }
+        await previewTab.click();
+        await expect(previewTab).toHaveAttribute("aria-selected", "true");
+        await sourceTab.click();
+        await expect(sourceTab).toHaveAttribute("aria-selected", "true");
+        await fixture.page.getByRole("button", {name: "Show viewer controls"}).click();
+        await expect(dock).toHaveAttribute("data-collapsed", "false");
+      };
+      await checkTabs(1088);
+      await checkTabs(1089);
     } finally { await stopBrowserFixture(fixture); }
   });
 

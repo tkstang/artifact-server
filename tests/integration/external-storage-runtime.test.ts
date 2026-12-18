@@ -166,10 +166,15 @@ const commentAuthorSchema = z.object({
   principalKind: z.enum(["human", "service"]),
 });
 
+/** Thread and reply authors also record whether they wrote as a registered agent. */
+const commentWriterSchema = commentAuthorSchema.extend({
+  registeredAgent: z.boolean(),
+});
+
 const commentThreadSchema = z.object({
   anchor: z.unknown(),
   artifactId: z.string(),
-  author: commentAuthorSchema,
+  author: commentWriterSchema,
   body: z.string(),
   createdAt: z.iso.datetime(),
   id: z.string(),
@@ -192,7 +197,7 @@ const commentThreadEnvelopeSchema = z.object({thread: commentThreadSchema})
   .strict();
 
 const commentReplySchema = z.object({
-  author: commentAuthorSchema,
+  author: commentWriterSchema,
   body: z.string(),
   createdAt: z.iso.datetime(),
   id: z.string(),
@@ -360,7 +365,10 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
       await database.run(Effect.gen(function*() {
         const sql = yield* SqlClient;
         yield* sql.withTransaction(Effect.gen(function*() {
-          // Migration 14 (artifact owners) follows review mode, so roll it back first.
+          // Migrations 15 (comment authorship) and 14 (artifact owners) follow
+          // review mode, so roll them back first.
+          yield* sql.unsafe("ALTER TABLE comment_threads DROP COLUMN author_registered_agent");
+          yield* sql.unsafe("ALTER TABLE comment_replies DROP COLUMN author_registered_agent");
           yield* sql.unsafe("DROP INDEX artifacts_project_owner_active_created");
           yield* sql.unsafe("ALTER TABLE artifacts DROP COLUMN owner_principal_id, DROP COLUMN restricted");
           yield* sql.unsafe("ALTER TABLE idempotency_records DROP COLUMN restricted");
@@ -2795,6 +2803,98 @@ describe.sequential("external-storage Postgres and S3 runtime", () => {
         state: "addressed",
       }]);
       expect(secondPage.nextCursor).toBeNull();
+    } finally {
+      await database.close();
+    }
+    await server.stop();
+  });
+
+  test("external-storage foundation: Postgres records registered-agent authorship at write time and keeps it after the agent disconnects", async () => {
+    expect.hasAssertions();
+    const identity = {
+      apiToken: managedTestKey("postgres-authorship"),
+      installationId: `postgres-authorship-${randomUUID()}`,
+    };
+    const server = await startInProcessExternalStorageServer(environment, identity);
+    const published = await publishNew(server.baseUrl, identity.apiToken, {
+      content: "<p>authorship target</p>",
+      idempotencyKey: `authorship-publish-${randomUUID()}`,
+      name: "Authorship target",
+    });
+    const artifactId = published.body.artifact.id;
+    const versionId = published.body.version.id;
+    const annotate = async (body: string): Promise<string> => {
+      const created = await createCommentThread(
+        server.baseUrl,
+        identity.apiToken,
+        {artifactId, versionId},
+        `authorship-thread-${randomUUID()}`,
+        {body, path: "index.html"},
+      );
+      expect(created.response.status).toBe(201);
+      return commentCreationSchema.parse(created.body).thread.id;
+    };
+    const recordedAuthorship = async (threadId: string) => {
+      const read = await authenticatedFetch(
+        server.baseUrl,
+        identity.apiToken,
+        `/api/v1/artifacts/${artifactId}/comments/${threadId}`,
+      );
+      expect(read.status).toBe(200);
+      const details = commentDetailsSchema.parse(await read.json());
+      return {
+        replies: details.replies.map(({author}) => author.registeredAgent),
+        thread: details.thread.author.registeredAgent,
+      };
+    };
+    const before = await annotate("Written before any agent registered.");
+    const database = await PostgresDatabase.open({
+      maxConnections: 2,
+      url: Redacted.make(environment.databaseUrl),
+    }, "validate");
+    try {
+      const repository = await PostgresArtifactRepository.open(
+        database,
+        identity.installationId,
+      );
+      const agent = await repository.registerAgent({
+        agentSessionId: null,
+        capabilities: {beacon: false, evidence: "native"},
+        connectionKey: `authorship-connection-${randomUUID()}`,
+        displayName: "authorship",
+        id: `agt_${randomUUID()}`,
+        installationId: identity.installationId,
+        kind: "pi",
+        principalId: managedTestPrincipal(identity.apiToken).principalId,
+        registeredAt: new Date().toISOString(),
+        workingDirectory: "/work/authorship",
+      });
+      const written = await annotate("Written by a registered agent.");
+      const reply = await createCommentReply(
+        server.baseUrl,
+        identity.apiToken,
+        artifactId,
+        written,
+        `authorship-reply-${randomUUID()}`,
+        "Agent follow-up.",
+      );
+      expect(reply.response.status).toBe(201);
+      await repository.disconnectAgent(identity.installationId, agent.id);
+      const departed = await createCommentReply(
+        server.baseUrl,
+        identity.apiToken,
+        artifactId,
+        written,
+        `authorship-reply-${randomUUID()}`,
+        "Written after the agent left.",
+      );
+      expect(departed.response.status).toBe(201);
+
+      expect(await recordedAuthorship(before)).toEqual({replies: [], thread: false});
+      expect(await recordedAuthorship(written)).toEqual({
+        replies: [true, false],
+        thread: true,
+      });
     } finally {
       await database.close();
     }

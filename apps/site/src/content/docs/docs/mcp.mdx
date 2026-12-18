@@ -170,6 +170,10 @@ A comment made on a Markdown Preview can tell the agent which lines it points at
 
 The lines are 1-based and inclusive and cover the smallest rendered block that contains the comment's first target, such as a paragraph, list item, table, or a whole code or Mermaid fence. They describe the thread's own version and file. `section` is the nearest heading at or before the block, with whitespace collapsed and capped at 200 characters, or `""` when no heading precedes it. `sourceText` uses `\n` line endings and is capped at 2,000 characters. Review computes the field from its own render, so the previewed document cannot forge it. A text selection gets the field only when its text occurs exactly once in the rendered document. When Review cannot identify the block exactly, the field is absent and the comment still saves. This is a fork addition (MSP-001).
 
+### Registered-agent authors
+
+The `author` of every comment thread and reply carries `registeredAgent`. It is `true` when the writing principal had a registered agent at the moment of writing, connected or not, unless that registration had stopped polling for longer than the seven-day retention. It is `false` for every other writer, including service keys without an agent, member keys, signed-in people, and comments written before this field existed. The value never changes afterwards, so Review keeps the **Agent** tag after the agent disconnects; other service keys show **Via API key**. This is a fork addition (ATG-001).
+
 ## Browser agents through WebMCP
 
 Review registers seven `artifact_server_` tools when the browser provides `document.modelContext`. These tools read the selected view and manage comments with the signed-in session.

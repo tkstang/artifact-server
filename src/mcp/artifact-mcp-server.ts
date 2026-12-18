@@ -236,10 +236,14 @@ const commentAuthorSchema = z.object({
   principalId: z.string(),
   principalKind: z.enum([principalKinds.human, principalKinds.service]),
 }).strict();
+/** A thread or reply author also records whether it wrote as a registered agent. */
+const commentWriterSchema = commentAuthorSchema.extend({
+  registeredAgent: z.boolean(),
+}).strict();
 const commentThreadSchema = z.object({
   anchor: z.unknown(),
   artifactId: z.string(),
-  author: commentAuthorSchema,
+  author: commentWriterSchema,
   body: z.string(),
   createdAt: z.string(),
   id: z.string(),
@@ -253,7 +257,7 @@ const commentThreadSchema = z.object({
   versionId: z.string(),
 }).strict();
 const commentReplySchema = z.object({
-  author: commentAuthorSchema,
+  author: commentWriterSchema,
   body: z.string(),
   createdAt: z.string(),
   id: z.string(),

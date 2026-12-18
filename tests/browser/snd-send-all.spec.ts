@@ -27,6 +27,11 @@ const fixtureHtml = "<!doctype html><html lang=\"en\"><head><title>Send all fixt
 
 type SendFixture = BrowserFixture & {readonly clock: MutableClock};
 
+/** The Review request that lists a version's held (sent) threads. */
+function sentRequest(url: URL): boolean {
+  return url.searchParams.get("dispatched") === "only";
+}
+
 async function startSendFixture(browser: Browser): Promise<SendFixture> {
   const installation = await createTestInstallation();
   const clock = new MutableClock();
@@ -169,7 +174,14 @@ test.describe("Review send-all", () => {
       expect(dispatches).toHaveLength(2);
       expect(dispatches.flatMap((dispatch) => dispatch.threadIds)).toHaveLength(101);
 
-      await page.getByRole("button", {name: "Sent (101)"}).click();
+      // Open is empty because the agent holds the comments, not because they are resolved.
+      const openEmpty = page.locator(".as-inspector-empty")
+        .filter({hasText: "No open comments. 101 comments are with builder."});
+      await expect(openEmpty).toBeVisible();
+      await expect(page.getByRole("button", {name: "Sent (101)"})).toBeVisible();
+      await openEmpty.getByRole("button", {name: "View sent"}).click();
+      await expect(page.getByRole("group", {name: "Comment filter"}).getByRole("button", {name: /^Sent \(/u}))
+        .toHaveAttribute("aria-pressed", "true");
       await expect(page.locator(".as-comment-card")).toHaveCount(101);
       await expect(page.getByText("Queued", {exact: true})).toHaveCount(101);
       await expect(catalogRow).toBeVisible();
@@ -449,6 +461,14 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
     await page.clock.fastForward(9_000);
     await expect(undo).toHaveCount(0);
     await expect(filter.getByRole("button")).toHaveText(["Open (0)", "All unsent (1)", "Resolved (1)", "Sent (1)"]);
+    // A resolved thread does not make Open claim that the sent thread is resolved too.
+    const openEmpty = page.locator(".as-inspector-empty")
+      .filter({hasText: "No open comments. 1 comment is with studio."});
+    await expect(openEmpty).toBeVisible();
+    await expect(page.getByText("All comments on this version are resolved.")).toHaveCount(0);
+    await openEmpty.getByRole("button", {name: "View sent"}).click();
+    await expect(view("Sent")).toHaveAttribute("aria-pressed", "true");
+    await expect(card).toBeVisible();
     await view("All unsent").press("Enter");
     await expect(view("All unsent")).toHaveAttribute("aria-pressed", "true");
     await expect(heading).toBeVisible();
@@ -551,6 +571,105 @@ test("SND-001-B DSP-006-B: comment filters track held, canceled, failed and deli
     await expect(card.locator(".as-comment-card__state")).toHaveCount(0);
     expect(new URL(page.url()).searchParams.get("version")).toBe(body.version.id);
   } finally {
+    await stopSendFixture(fixture);
+  }
+});
+
+test("SND-001-B SND-001-F: an empty Open filter waits for sent comments and counts them per agent until they are resolved", async ({browser}) => {
+  const fixture = await startSendFixture(browser);
+  const {page} = fixture;
+  const gate = Promise.withResolvers<void>();
+  try {
+    const {body} = await publishNew(fixture.server, fixture.installation, {
+      accessSetting: "account_required", content: fixtureHtml, idempotencyKey: "send-held-fixture",
+    });
+    const subject = {artifactId: body.artifact.id, versionId: body.version.id};
+    const thread = (text: string, key: string) => createThreadOverApi(fixture, {
+      ...subject, body: text, idempotencyKey: `send-held-thread-${key}`,
+    });
+    const piMap = await thread("Check the map.", "pi-map");
+    const piHeading = await thread("Check the heading.", "pi-heading");
+    const eastLegend = await thread("Check the legend.", "east");
+    const westScale = await thread("Check the scale.", "west");
+    const done = await thread("Check the title.", "done");
+    const pi = await connectAgent(fixture, {key: "send-held-pi", name: "Pi"});
+    const east = await connectAgent(fixture, {key: "send-held-east", name: "coast", directory: "/field/east"});
+    const west = await connectAgent(fixture, {key: "send-held-west", name: "coast", directory: "/field/west"});
+    const owner = new ApiClient(fixture.server, fixture.installation.apiToken);
+    expect((await owner.setThreadState(body, done.id, "resolved")).status).toBe(200);
+    const sends: readonly [string, readonly string[]][] = [
+      [pi.agentId, [piMap.id, piHeading.id]],
+      [east.agentId, [eastLegend.id]],
+      [west.agentId, [westScale.id]],
+    ];
+    const sent = await Promise.all(sends.map(([agentId, threadIds]) => owner.sendDispatch({
+      agentId, idempotencyKey: `send-held-dispatch-${agentId}`, projectId: "prj_default", threadIds,
+    })));
+    expect(sent.map(({status}) => status)).toEqual([201, 201, 201]);
+    const url = new URL(body.links.review);
+    url.searchParams.delete("view");
+    // Hold the first real Sent request so Open renders before it knows what
+    // was sent, then fail it; later requests reach the server.
+    let sentRequests = 0;
+    await page.route(sentRequest, async (route) => {
+      sentRequests += 1;
+      if (sentRequests > 1) return route.continue();
+      await gate.promise;
+      return route.abort("failed");
+    });
+    await page.clock.install();
+    await page.goto(url.href);
+    const filter = page.getByRole("group", {name: "Comment filter"});
+    const segment = (name: string) => filter.getByRole("button", {name: new RegExp(`^${name} \\(`, "u")});
+    const empty = page.locator(".as-inspector-empty");
+    const viewSent = empty.getByRole("button", {name: "View sent"});
+    await expect(filter.getByRole("button")).toHaveText(["Open (0)", "All unsent (1)", "Resolved (1)", "Sent (0)"]);
+    await expect(empty).toHaveText("No open comments on this version.");
+    await expect(page.getByText("All comments on this version are resolved.")).toHaveCount(0);
+    const failed = page.waitForEvent("requestfailed", (request) => sentRequest(new URL(request.url())));
+    gate.resolve();
+    await failed;
+    await expect(empty).toHaveText("No open comments on this version.");
+    // Open retries on the comment poll rather than staying unsure.
+    await expect(async () => {
+      await page.clock.fastForward(8_000);
+      await expect(empty).toContainText(
+        "No open comments. 2 comments are with Pi, 1 with coast · /field/east, 1 with coast · /field/west.",
+        {timeout: 1_000},
+      );
+    }).toPass({timeout: 15_000});
+    await viewSent.click();
+    await expect(segment("Sent")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("article")).toHaveCount(4);
+
+    const delivered = await Promise.all([pi, east, west].map(async (agent) => {
+      const response = await agent.client.claim(agent.agentId, 1);
+      expect(response.status).toBe(200);
+      const dispatch = dispatchEnvelopeSchema.parse(await response.json()).dispatch;
+      return (await agent.client.reportDelivered(dispatch.id, agent.agentId)).status;
+    }));
+    expect(delivered).toEqual([200, 200, 200]);
+    await page.getByRole("button", {name: "Reload"}).click();
+    await expect(page.getByText("Delivered", {exact: true})).toHaveCount(4);
+    await segment("Open").click();
+    // Once a recipient leaves presence, a short id still tells it apart.
+    expect((await east.client.fetch(`/api/v1/agents/${east.agentId}/disconnect`, {method: "POST"})).status).toBe(204);
+    // Nothing can be canceled now, but Open still counts delivered comments,
+    // so it keeps checking until the agents resolve them.
+    const resolvePi = await Promise.all([piMap.id, piHeading.id].map((id) => owner.setThreadState(body, id, "resolved")));
+    expect(resolvePi.map(({status}) => status)).toEqual([200, 200]);
+    await page.clock.fastForward(8_000);
+    await expect(empty).toContainText("No open comments. 1 comment is with coast · ");
+    await expect(empty).toContainText(`coast · ${east.agentId.slice(-8)}`);
+    await expect(empty).toContainText("coast · /field/west");
+    await expect(empty).not.toContainText("Pi");
+    const resolveCoast = await Promise.all([eastLegend.id, westScale.id].map((id) => owner.setThreadState(body, id, "resolved")));
+    expect(resolveCoast.map(({status}) => status)).toEqual([200, 200]);
+    await page.clock.fastForward(8_000);
+    await expect(empty).toHaveText("All comments on this version are resolved.");
+    await expect(viewSent).toHaveCount(0);
+  } finally {
+    gate.resolve();
     await stopSendFixture(fixture);
   }
 });
