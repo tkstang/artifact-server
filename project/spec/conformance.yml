@@ -2796,17 +2796,17 @@ requirements:
     source: {file: artifact-server-product-spec.html, anchor: empty-project}
     acceptance:
       behavior: {id: EMP-001-B, description: "An empty project's catalog shows the publish command for that project and a Settings link, Copy puts that exact command on the clipboard, the canvas button moves focus to Copy on a wide screen, the docked inspector stays closed after widening from a phone, and a refresh after the first publication shows the artifact with the inspector open."}
-      failure: {id: EMP-001-F, description: "A denied clipboard write and a missing clipboard API both select the command and say to copy it by hand; a refresh held in its loading state never shows the inspector; a failed refresh and a search that leaves the new artifact out both drop the canvas publish line; and a dock the person closed stays closed after visiting an empty project and coming back, while one the rule closed comes back."}
+      failure: {id: EMP-001-F, description: "A denied clipboard write and a missing clipboard API both select the command and say to copy it by hand; a refresh held in its loading state never shows the inspector and leaves the canvas blank; a failed refresh and a search that leaves the new artifact out both drop the canvas publish line; and a dock the person closed stays closed after visiting an empty project and coming back, while one the rule closed comes back."}
     deployments: *all
     status: behavior_verified
-    proof_gap: Local Chromium evidence only, with clipboard permission granted and cleared through Playwright. The quiet canvas while a known empty project reloads is not asserted on its own. Firefox, WebKit, and team-deployment evidence remain unrecorded.
+    proof_gap: Local Chromium evidence only, with clipboard permission granted and cleared through Playwright. Firefox, WebKit, and team-deployment evidence remain unrecorded.
     depends_on: [CMT-015]
     evidence:
       - deployment: local
         tests: [EMP-001-B, EMP-001-F]
         result: pass
         run: project/evidence/emp-001-empty-project-browser.json
-        recorded_at: "2026-12-18T16:10:33.920Z"
+        recorded_at: "2026-12-20T14:53:55.944Z"
 
   - id: CMT-016
     kind: behavior
@@ -2843,8 +2843,8 @@ requirements:
       - deployment: local
         tests: [CMT-017-B, CMT-017-F]
         result: pass
-        run: project/evidence/browser.json
-        recorded_at: "2026-08-25T17:52:50.473Z"
+        run: project/evidence/cmt-017-share-browser.json
+        recorded_at: "2026-12-20T14:54:01.709Z"
 
   - id: CMT-018
     kind: security
