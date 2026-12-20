@@ -280,6 +280,12 @@ test("EMP-001-B EMP-001-F: an empty project offers its publish command and keeps
     const listed = page.waitForResponse(/\/api\/v1\/artifacts\?/u);
     await refresh.click();
     await expect(refresh).toHaveAttribute("aria-busy", "true");
+    // While the known empty project reloads, the canvas stays blank: no stale
+    // publish line and no "Select an artifact" welcome.
+    const canvas = page.locator(".as-preview-panel__body");
+    await expect(canvas.getByText("Nothing is published here yet.", {exact: false})).toHaveCount(0);
+    await expect(canvas.getByRole("heading", {name: "Select an artifact"})).toHaveCount(0);
+    await expect(canvas).toHaveText("");
     held.resolve();
     await listed;
     await expect(refresh).toHaveAttribute("aria-busy", "false");
