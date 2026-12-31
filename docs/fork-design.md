@@ -36,6 +36,8 @@ Each change has a `Fork (October design)` comment.
 - `review-catalog.tsx`: an empty project renders `EmptyProjectState` instead of the one-line state. `CatalogBrowser` takes the project ID for its command.
 - `review-settings.tsx`: imports `october/settings.css`.
 
+The CMT-024 earlier count uses the amber comment wash in the Comments tab and full-screen button. On phones it sits below the button label. The disclosure in `review-comments.tsx` opens by default when the selected filter is empty. Its entries are ordinary links, separate from the current version’s cards and actions.
+
 ## Kept from upstream on purpose
 
 These October details were not ported because upstream's structure carries behaviour that tests and requirements rely on:

@@ -32,6 +32,7 @@ import {reviewAnchorSchema} from "@/review-frame/protocol";
 
 import {CommentAvatar} from "./october/comment-avatar.tsx";
 import {AuthorTag, isAgentAuthor} from "./review-author.tsx";
+import {reviewHref} from "./review-routes.ts";
 import {ReviewReply} from "./review-reply.tsx";
 import {ReviewDraftComposer} from "./review-draft-composer.tsx";
 import {SelectionComposer, selectionExcerpt, type SelectionEditor} from "./review-selection.tsx";
@@ -60,10 +61,12 @@ function holderName(dispatch: AgentDispatch): string {
 export interface ReviewCommentsInspectorHandle {
   readonly reload: () => Promise<void>;
   readonly compose: () => void;
+  readonly focusSelected: () => void;
 }
 
 /** The same discussion appears in the desktop inspector and the mobile sheet. */
 export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle, {
+  readonly focusMode?: boolean;
   readonly canDeleteAny: boolean;
   readonly canDispatch: boolean;
   readonly editor: SelectionEditor;
@@ -74,6 +77,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   readonly shown?: boolean;
   readonly versionId: string | null;
 }>(function ReviewCommentsInspector({
+  focusMode = false,
   canDeleteAny,
   canDispatch,
   canComment,
@@ -133,6 +137,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
     await Promise.all([session.reload(), loadSent(), loadAgents()]);
   }, [loadAgents, loadSent, session.reload]);
   useImperativeHandle(ref, () => ({
+    focusSelected: () => selectedCard.current?.focus(),
     compose: () => {
       const root = commentsRoot.current;
       const input = root?.querySelector("div[data-new-thread-composer] textarea");
@@ -195,8 +200,14 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   const withAgentSummary = firstHolder === undefined ? null
     : `No open comments. ${firstHolder.count === 1 ? "1 comment is" : `${firstHolder.count} comments are`} with ${
       firstHolder.label}${otherHolders.map(({count, label}) => `, ${count} with ${label}`).join("")}.`;
-  const allResolved = sentKnown && sentThreads.every(({state}) => state === "resolved")
-    && resolvedThreads.length + sentThreads.length > 0;
+  const {earlier} = session;
+  const sentResolved = sentKnown && sentThreads.every(({state}) => state === "resolved");
+  const allResolved = sentResolved && resolvedThreads.length + sentThreads.length > 0;
+  const openEmpty = earlier.empty && earlier.versions.size > 0 && sentResolved
+    ? "No open comments on this or earlier versions."
+    : allResolved && earlier.empty
+      ? "All comments on this version are resolved."
+      : "No open comments on this version.";
   const visibleThreads = view === "sent"
     ? sentThreads
     : view === "all"
@@ -405,6 +416,18 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
         </p>
       )}
       <div className="as-comments__conversation">
+        {earlier.error === null ? null : (
+          <p className="as-comments__error" role="alert">
+            {earlier.count === null ? "Couldn’t load earlier comments." : "Showing previously loaded earlier comments."}
+            {" "}{earlier.error.message}{" "}
+            <button disabled={earlier.loading} onClick={() => void earlier.load()} type="button">
+              {earlier.loading ? "Retrying…" : "Retry earlier comments"}
+            </button>
+          </p>
+        )}
+        {earlier.badge === null ? null : (
+          <EarlierComments earlier={earlier} expanded={visibleThreads.length === 0} focusMode={focusMode} />
+        )}
         {editor.notice === null ? null : <p className="as-inspector-empty" role="status">{editor.notice}</p>}
         {view === "sent" && sentThreads.length > 0 ? (
           <p className="as-comments__read-only">Sent comments stay out of Open while held for delivery.</p>
@@ -433,11 +456,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
               ? "No comments on this version yet."
               : view === "sent"
                 ? "No sent comments on this version."
-                : view === "open" && withAgentSummary !== null
-                  ? withAgentSummary
-                  : view === "open" && allResolved
-                    ? "All comments on this version are resolved."
-                    : `No ${view} comments on this version.`}
+                : view === "open" ? withAgentSummary ?? openEmpty : "No resolved comments on this version."}
             {view === "open" && withAgentSummary !== null ? (
               <>
                 {" "}
@@ -641,3 +660,46 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
     </div>
   );
 });
+
+function EarlierComments({earlier, expanded, focusMode}: {
+  readonly earlier: ReviewCommentSession["earlier"];
+  readonly expanded: boolean;
+  readonly focusMode: boolean;
+}) {
+  const title = earlier.count === null ? "More comments to check for earlier versions"
+    : `${earlier.count} open on earlier versions`;
+  return (
+    <section aria-label={title} className="as-earlier-comments">
+      <details open={expanded}>
+        <summary>{title}</summary>
+        {earlier.threads.map((thread) => {
+          const anchor = reviewAnchorSchema.safeParse(thread.anchor);
+          const quote = anchor.success ? selectionExcerpt(anchor.data.originalText, anchor.data.htmlAnchor) : null;
+          return (
+            <a
+              href={reviewHref({
+                artifactId: thread.artifactId, mode: "annotate", path: thread.path,
+                projectId: thread.projectId, threadId: thread.id, versionId: thread.versionId,
+                view: focusMode ? "focus" : null,
+              })}
+              key={thread.id}
+            >
+              <span>
+                <b>v{earlier.versions.get(thread.versionId)}</b>
+                <strong title={thread.author.displayName}>{thread.author.displayName}</strong>
+                <time dateTime={thread.createdAt}>{formatTimestamp(thread.createdAt)}</time>
+              </span>
+              <small>{quote || thread.path || "Whole version"}</small>
+              <span>{thread.body.length > 180 ? `${thread.body.slice(0, 180)}…` : thread.body}</span>
+            </a>
+          );
+        })}
+        {earlier.more ? (
+          <button className="as-button" disabled={earlier.loading} onClick={() => void earlier.load(true)} type="button">
+            Load more comments
+          </button>
+        ) : null}
+      </details>
+    </section>
+  );
+}

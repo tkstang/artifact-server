@@ -433,7 +433,23 @@ function ArtifactReview({
     onVersionChanged: followCommentVersion,
     projectId,
     versionId: selectedVersionId,
+    versions,
   });
+  // A Review link may request one existing thread. Only select it after the
+  // exact version's own authorized discussion and document have loaded.
+  const requestedThread = useRef(initialLocation.threadId);
+  useEffect(() => {
+    const id = requestedThread.current;
+    if (!id || !selectedVersion || selectedVersion.version.id !== initialLocation.versionId
+      || !comments.threads.some((thread) => thread.id === id && thread.versionId === selectedVersionId)) return;
+    requestedThread.current = null;
+    setInspectorTab("comments");
+    if (focusMode) setFocusCommentsOpen(true);
+    else setInspectorOpen(true);
+    comments.selectThread(id);
+    window.requestAnimationFrame(() => commentsInspectorRef.current?.focusSelected());
+  }, [comments, focusMode, initialLocation.versionId, selectedVersion, selectedVersionId, setInspectorOpen]);
+  const earlierBadge = comments.earlier.badge;
   const openCommentCount = comments.threads.filter(
     (thread) => thread.state === "open",
   ).length;
@@ -597,6 +613,8 @@ function ArtifactReview({
       path: selectedPath,
       projectId,
       versionId: selectedVersionId,
+      threadId: initialLocation.versionId === selectedVersionId && initialLocation.path === selectedPath
+        ? initialLocation.threadId ?? null : null,
       view: focusMode ? "focus" : null,
     });
     window.history.replaceState(window.history.state, "", href);
@@ -1413,7 +1431,7 @@ function ArtifactReview({
                   ) : null}
                   <button
                     aria-controls="review-focus-comments"
-                    aria-label={`Comments ${openCommentCount} open`}
+                    aria-label={`Comments ${openCommentCount} open${earlierBadge?.label ?? ""}`}
                     aria-expanded={focusCommentsOpen}
                     aria-keyshortcuts={shortcuts.enabled ? "]" : undefined}
                     className="as-button as-focus-controls__button as-focus-controls__comments"
@@ -1424,8 +1442,9 @@ function ArtifactReview({
                     type="button"
                   >
                     <HugeiconsIcon aria-hidden="true" icon={Comment01Icon} strokeWidth={1.8} />
-                    Comments
+                    <span>Comments</span>
                     <span className="as-focus-controls__count">{openCommentCount > 99 ? "99+" : openCommentCount}</span>
+                    {earlierBadge === null ? null : <span className="as-earlier-count">{earlierBadge.text}</span>}
                   </button>
                   <ReviewShareControl
                     {...share}
@@ -1565,6 +1584,7 @@ function ArtifactReview({
                     principalId={session.principal.id}
                     ref={commentsInspectorRef}
                     session={comments}
+                    focusMode
                     shown={focusCommentsOpen}
                     versionId={selectedVersionId}
                   />
@@ -1869,7 +1889,7 @@ function ArtifactReview({
           >
             <header className="as-pane-header as-inspector__header">
               <div aria-label="Artifact inspector" className="as-tabs" role="tablist">
-                <InspectorTabButton active={inspectorTab === "comments"} count={openCommentCount} label="Comments" onClick={() => setInspectorTab("comments")} tab="comments" />
+                <InspectorTabButton active={inspectorTab === "comments"} count={openCommentCount} earlierBadge={earlierBadge} label="Comments" onClick={() => setInspectorTab("comments")} tab="comments" />
                 <InspectorTabButton active={inspectorTab === "files"} count={selectedVersion?.manifest.entries.length ?? 0} label="Files" onClick={() => setInspectorTab("files")} tab="files" />
                 <InspectorTabButton active={inspectorTab === "history"} count={versions.length} label="History" onClick={() => setInspectorTab("history")} tab="history" />
                 <InspectorTabButton active={inspectorTab === "details"} label="Details" onClick={() => setInspectorTab("details")} tab="details" />
@@ -1982,6 +2002,7 @@ function ArtifactReview({
 }
 
 function InspectorTabButton({
+  earlierBadge,
   active,
   count,
   label,
@@ -1989,6 +2010,7 @@ function InspectorTabButton({
   tab,
 }: {
   readonly active: boolean;
+  readonly earlierBadge?: {readonly text: string; readonly label: string} | null;
   readonly count?: number;
   readonly label: string;
   readonly onClick: () => void;
@@ -1997,7 +2019,7 @@ function InspectorTabButton({
   return (
     <button
       aria-controls="review-inspector-panel"
-      aria-label={count === undefined ? label : `${label} ${count}`}
+      aria-label={count === undefined ? label : `${label} ${count}${earlierBadge?.label ?? ""}`}
       aria-selected={active}
       className="as-tab"
       data-active={active}
@@ -2025,6 +2047,7 @@ function InspectorTabButton({
         : label}
       {count === undefined || tab !== "comments" || count === 0
         ? null : <span>{count > 99 ? "99+" : count}</span>}
+      {earlierBadge ? <small className="as-earlier-count">{earlierBadge.text}</small> : null}
     </button>
   );
 }

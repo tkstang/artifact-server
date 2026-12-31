@@ -70,6 +70,12 @@ Each entry gives the PR, the requirement IDs, the main files and any Ports notes
 - **Files:** `apps/web/src/review/review-app.tsx`, `review.css`, `project/spec/artifact-comments-spec.md`, `tests/browser/review-workspace.spec.ts`, `tests/browser/markdown-preview.spec.ts`.
 - **Ports:** none yet.
 
+### CMT-024 Open comments on earlier versions
+
+- **Behaviour:** Review counts earlier Open threads separately and links back to their version, file and thread. Keep the version-number comparison independent of which version is current. Keep Sent out of Open.
+- **Files:** `apps/web/src/review/use-earlier-comments.ts`, `use-review-comments.ts`, `review-routes.ts`, `review-app.tsx`, `review-comments.tsx`, `october/comments.css`, `tests/browser/earlier-comments.spec.ts`, `project/evidence/cmt-024-earlier-comments-browser.json`.
+- **Ports:** none yet.
+
 ### October design layer
 
 - **PRs:** #13 (`3e2a2f0`), priorities 1–4: visual language, comments panel, Markdown paper, header and footer. #15, priorities 5–8: focus bar, share sheet led by the pinned Review link, empty and error states, and Settings.

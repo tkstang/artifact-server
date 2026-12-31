@@ -2985,6 +2985,25 @@ requirements:
     depends_on: [CMT-014]
     evidence: []
 
+  - id: CMT-024
+    kind: behavior
+    behavior: Review counts earlier open comments separately and links each one to its original version, file and thread.
+    owner: artifact-comments
+    source: {file: artifact-comments-spec.md, anchor: earlier-open-comments}
+    acceptance:
+      behavior: {id: CMT-024-B, description: "Navigate between three versions, open a link by keyboard, see the original author, anchor and replies, and return with Back. Resolution, reopening and new comments update the count. Check both themes at desktop and phone widths."}
+      failure: {id: CMT-024-F, description: "Exclude later versions, hide earlier discussions from public and unauthorized viewers, retry failed reads, and distinguish a partial page from the full count."}
+    deployments: *all
+    status: behavior_verified
+    proof_gap: Local Chromium covers the production web build. Firefox, WebKit and team deployments remain unrecorded.
+    depends_on: [CMT-001, CMT-005, CMT-006, CMT-015]
+    evidence:
+      - deployment: local
+        tests: [CMT-024-B, CMT-024-F]
+        result: pass
+        run: project/evidence/cmt-024-earlier-comments-browser.json
+        recorded_at: "2026-12-31T06:39:02.998Z"
+
   - id: ADM-001
     kind: behavior
     behavior: Artifact Server ships one canonical React application for Review and settings, plus the isolated Review frame; every former application route redirects to the equivalent canonical destination without serving or loading a legacy application bundle.

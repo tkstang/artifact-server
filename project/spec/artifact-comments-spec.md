@@ -317,6 +317,27 @@ version and commenting surface.
 The first shell slice adds no product-specific keyboard shortcuts; normal
 browser focus and button semantics remain intact.
 
+### Earlier open comments
+
+Review counts open threads on the selected version separately from open threads
+on versions with a lower publication number. Restoring an older version as
+current does not change this order. Both counts follow Open’s exclusion of
+threads held under Sent. Public files and viewers without read access get
+neither the earlier count nor the list.
+
+The comments panel links each earlier thread by version number, author, time,
+excerpt or file, and opening text. A Review link with a `thread` parameter
+opens the saved version and file in Annotate and focuses the matching card.
+The original discussion owns replies and actions. Back returns to the source
+version. No anchor or comment is copied.
+
+Read one page of up to 100 open threads initially. Show a lower bound with
+`+` while more pages remain, or offer to check earlier versions when the page
+has no matches. Each **Load more comments** checks one additional page.
+Refresh the requested pages with the discussion. A failed read offers retry.
+At a confirmed zero, remove the section and distinguish an empty version
+from an empty discussion across this and earlier versions.
+
 ### HTML fragment navigation
 
 In Interact mode, ordinary same-frame fragment-only links in HTML previews
@@ -460,6 +481,7 @@ Module `artifact-comments` (new entry in `allowed_modules`). Deployments `*all`.
 | CMT-014 | security | The review viewer executes artifact HTML only inside an opaque-origin sandboxed document that holds no credential; comment writes happen only in the signed-in app document. | Hostile artifact JavaScript cannot reach the app origin, the comment API, cookies, or storage from inside the viewer. |
 | CMT-015 | behavior | Review routes use the dedicated artifact-first viewport shell, with comments and version navigation closed by default, compact version and linked-source context, responsive on-demand surfaces, sharing, and reversible focus mode. | Management chrome or a permanently open side surface cannot displace the artifact, narrow screens cannot make a docked panel crush the artifact, and focus mode cannot leave the viewer without a visible way back. |
 | CMT-021 | behavior | Review downloads one original file or a path-preserving ZIP of the selected immutable version in standard and full-screen modes. | Unauthorized or mismatched artifact, project, and version requests return no archive; downloading cannot open comments, change the selected version, or leave full-screen mode. |
+| CMT-024 | behavior | Review shows earlier open threads separately and links to the original discussion. | Later versions, access restrictions, failed reads and partial pages cannot produce a misleading list or total. |
 
 `SCP-003` is edited to keep notifications and workspace collaboration excluded. `PLN-003` moves comments and replies to Artifact Server's column and its acceptance tests are rewritten. `AUD-001` gains the six comment action kinds in its behavior test.
 
