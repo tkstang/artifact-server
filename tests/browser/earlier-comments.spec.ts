@@ -110,6 +110,8 @@ test("CMT-024-B CMT-024-F: a visible discussion follows resolutions, reopening a
     await expect(page.getByRole("alert")).toContainText("Showing previously loaded earlier comments.");
     const stale = page.getByRole("button", {name: "Comments 0 open, check earlier versions"});
     await expect(stale.getByText("Check earlier")).toBeVisible();
+    const cached = page.getByRole("region", {name: "1 previously loaded on earlier versions"});
+    await expect(cached.locator("summary")).toHaveText("1 previously loaded on earlier versions");
     await page.clock.fastForward(8_000);
     await expect(page.getByRole("button", {name: "Comments 0 open, 1 on earlier versions"})).toBeVisible();
     const actor = new ApiClient(fixture.server, fixture.installation.apiToken);
@@ -118,12 +120,22 @@ test("CMT-024-B CMT-024-F: a visible discussion follows resolutions, reopening a
     await expect(page.getByText("No open comments on this or earlier versions.")).toBeVisible();
     await expect(earlier).toHaveCount(0);
     await expect(page.getByRole("button", {name: "Comments 0 open", exact: true})).toBeVisible();
+    await page.route("**/comments?*state=open*", (route) => route.abort(), {times: 1});
+    await page.clock.fastForward(8_000);
+    await expect(page.getByRole("alert")).toContainText("Couldn’t load earlier comments.");
+    await expect(stale).toBeVisible();
+    await expect(page.getByRole("region", {name: /earlier versions/u})).toHaveCount(0);
     expect((await actor.setThreadState(first, note.id, "open")).status).toBe(200);
     await page.clock.fastForward(8_000);
     await expect(earlier.getByRole("link")).toContainText("Check scale");
     await createThreadOverApi(fixture, {...target, body: "Check depth", idempotencyKey: "earlier-comments-depth-check"});
     await page.clock.fastForward(8_000);
     await expect(page.getByRole("region", {name: "2 open on earlier versions"})).toBeVisible();
+    await page.route("**/comments?*state=open*", (route) => route.fulfill({status: 403}), {times: 1});
+    await page.clock.fastForward(8_000);
+    await expect(page.getByRole("alert")).toContainText("Couldn’t load earlier comments.");
+    await expect(page.getByRole("button", {name: "Comments 0 open", exact: true})).toBeVisible();
+    await expect(page.getByRole("region", {name: /earlier versions/u})).toHaveCount(0);
   } finally {
     await stopBrowserFixture(fixture);
   }
@@ -145,6 +157,8 @@ test("CMT-024-F: a partial page never claims an exact total and a failed read ca
     await page.getByRole("button", {name: /Comments 0 open/u}).click();
     await expect(page.getByRole("alert")).toContainText("Couldn’t load earlier comments.");
     await expect(page.getByText("No open comments on this or earlier versions.")).toHaveCount(0);
+    await expect(page.getByRole("button", {name: "Comments 0 open, check earlier versions"})).toBeVisible();
+    await expect(page.getByRole("region", {name: /earlier versions/u})).toHaveCount(0);
     await page.getByRole("button", {name: "Retry earlier comments"}).click();
     const partial = page.getByRole("region", {name: "100+ open on earlier versions"});
     await expect(partial.getByRole("link")).toHaveCount(100);
@@ -269,6 +283,44 @@ test("CMT-024-B: earlier comments include unresolved sends and open the original
     await expect(selected).toHaveAttribute("aria-current", "true");
     await expect(page.getByRole("button", {name: "Sent (1)", exact: true})).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("button", {name: "Open (0)"})).toBeVisible();
+
+    // The same link opens slowly this time. A reader's action takes priority.
+    await createThreadOverApi(fixture, {
+      ...target, path: "index.html", body: "Read the heading.", idempotencyKey: "earlier-open-heading",
+      anchor: {htmlAnchor: {selector: "h1", tagName: "H1"}, originalText: "Tide chart"},
+    });
+    const slowSent = async (action: () => Promise<void>) => {
+      const held = Promise.withResolvers<void>();
+      const pattern = "**/comments?*dispatched=only*";
+      await page.route(pattern, async (route) => {
+        await held.promise;
+        await route.continue();
+      });
+      try {
+        await page.reload();
+        await expect(page.getByRole("button", {name: "Open (1)", exact: true})).toBeVisible();
+        await action();
+      } finally {
+        held.resolve();
+        await page.unrouteAll({behavior: "wait"});
+      }
+      await expect(page.getByRole("button", {name: "Sent (1)", exact: true})).toBeVisible();
+      await page.evaluate(() => new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }));
+    };
+    const draft = page.getByRole("textbox", {name: "Add a comment"});
+    await slowSent(async () => {
+      await page.getByRole("button", {name: "Add a comment"}).click();
+      await draft.fill("Keep typing");
+    });
+    await expect(draft).toBeFocused();
+    const resolved = page.getByRole("button", {name: "Resolved (1)"});
+    await slowSent(() => resolved.click());
+    await expect(resolved).toHaveAttribute("aria-pressed", "true");
+    const heading = page.getByRole("article").filter({hasText: "Read the heading."});
+    await slowSent(() => heading.getByRole("button", {name: /Tide chart/u}).click());
+    await expect(heading).toHaveAttribute("aria-current", "true");
   } finally {
     await stopBrowserFixture(fixture);
   }

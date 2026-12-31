@@ -2991,8 +2991,8 @@ requirements:
     owner: artifact-comments
     source: {file: artifact-comments-spec.md, anchor: earlier-open-comments}
     acceptance:
-      behavior: {id: CMT-024-B, description: "Navigate between three versions, open a link by keyboard, see the original author, anchor and replies, and return with Back. Include unresolved sends and land in the matching filter. Resolution, reopening, new comments and linked captures update the count. Check author tags in both themes at desktop and phone widths and the closed inspector badge."}
-      failure: {id: CMT-024-F, description: "Exclude later versions, hide earlier discussions from public and unauthorized viewers, flag stale counts until retry succeeds, and check further pages even when the first has only current comments."}
+      behavior: {id: CMT-024-B, description: "Navigate between three versions, open a link by keyboard, see the original author, anchor and replies, and return with Back. Include unresolved sends and land in the matching filter unless the reader has already acted. Resolution, reopening, new comments and linked captures update the count. Check author tags in both themes at desktop and phone widths and the closed inspector badge."}
+      failure: {id: CMT-024-F, description: "Exclude later versions, hide earlier discussions from public and unauthorized viewers, flag failed reads and cached totals, and check further pages even when the first has only current comments. Retry missing linked history and ignore late results and failures."}
     deployments: *all
     status: behavior_verified
     proof_gap: Local Chromium covers the production web build. Firefox, WebKit and team deployments remain unrecorded.
@@ -3002,7 +3002,7 @@ requirements:
         tests: [CMT-024-B, CMT-024-F]
         result: pass
         run: project/evidence/cmt-024-earlier-comments-browser.json
-        recorded_at: "2026-12-31T06:48:11.801Z"
+        recorded_at: "2026-12-31T07:01:21.278Z"
 
   - id: ADM-001
     kind: behavior

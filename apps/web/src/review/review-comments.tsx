@@ -222,29 +222,31 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   const hasDestination = destination.connected.length > 0;
   const canSend = canDispatch && !dispatchUndo.pending && agentError === null && session.loadError === null;
 
-  const focusLinked = useRef(false);
+  const cancelLink = () => { requestedThread.current = null; };
   useEffect(() => {
     const id = requestedThread.current;
-    if (!id || !shown) return;
+    if (!id || !shown || session.selectedThreadId === id) return;
     const thread = session.threads.find((item) => item.id === id && item.versionId === versionId);
     const sent = sentThreads.some((item) => item.id === id && item.versionId === versionId);
     if (!thread && !sent) return;
-    requestedThread.current = null;
-    focusLinked.current = true;
     setView(sent ? "sent" : thread?.state === "resolved" ? "resolved" : "open");
     session.selectThread(id);
   }, [requestedThread, sentThreads, session, shown, versionId]);
 
   useEffect(() => {
     if (session.selectedThreadId === null) return undefined;
-    if (!focusLinked.current) setView((previous) => previous === "all" ? previous : "open");
+    if (requestedThread.current !== session.selectedThreadId) {
+      setView((previous) => previous === "all" ? previous : "open");
+    }
     const frame = window.requestAnimationFrame(() => {
-      if (focusLinked.current) selectedCard.current?.focus();
-      focusLinked.current = false;
+      if (requestedThread.current === session.selectedThreadId) {
+        cancelLink();
+        selectedCard.current?.focus();
+      }
       selectedCard.current?.scrollIntoView({block: "nearest"});
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [session.selectedThreadId, session.selectionRequest]);
+  }, [requestedThread, session.selectedThreadId, session.selectionRequest]);
 
   const undoAvailable = resolved !== null && canComment && view !== "sent" &&
     session.threads.some((item) => item.id === resolved.id && item.state === "resolved" &&
@@ -274,7 +276,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   };
 
   return (
-    <div className="as-comments" ref={commentsRoot}>
+    <div className="as-comments" onInputCapture={cancelLink} ref={commentsRoot}>
       {dispatchUndo.element}
       {agents === null || agents.length === 0 ? null : (
         <div className="as-comments__agents">
@@ -325,6 +327,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                 className="as-comment-segment"
                 key={value}
                 onClick={() => {
+                  cancelLink();
                   // Pressing the current view changes nothing and keeps Undo.
                   if (value === view) return;
                   setResolved(null);
@@ -440,7 +443,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
             </button>
           </p>
         )}
-        {earlier.badge === null ? null : (
+        {earlier.count === null && !earlier.more ? null : (
           <EarlierComments earlier={earlier} expanded={visibleThreads.length === 0} focusMode={focusMode} />
         )}
         {editor.notice === null ? null : <p className="as-inspector-empty" role="status">{editor.notice}</p>}
@@ -528,6 +531,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                         disabled={view === "sent" || thread.state !== "open" || lost}
                         onClick={() => {
                           if (thread.path !== null && thread.path !== session.activePath) session.openPath(thread.path);
+                          cancelLink();
                           session.selectThread(thread.id);
                         }}
                         type="button"
@@ -682,6 +686,7 @@ function EarlierComments({earlier, expanded, focusMode}: {
   readonly focusMode: boolean;
 }) {
   const title = earlier.count === null ? "More comments to check for earlier versions"
+    : earlier.error ? `${earlier.count} previously loaded on earlier versions`
     : `${earlier.count} open on earlier versions`;
   return (
     <section aria-label={title} className="as-earlier-comments">

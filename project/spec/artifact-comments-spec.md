@@ -324,22 +324,26 @@ on versions with a lower publication number. Restoring an older version as
 current does not change this order. Earlier versions include unresolved Sent
 threads. The selected version keeps Open and Sent separate. The earlier badge
 also appears on the closed inspector button. A comment that captures a linked
-source refreshes version history in Review and WebMCP. A version missing from
-history cannot confirm an empty list. Public files and viewers without read access get
-neither the earlier count nor the list.
+source refreshes version history in Review and WebMCP. If history lacks the
+selected version, retry on the next visible poll and leave the earlier count
+unknown. Ignore late responses after navigation or a newer capture. Public
+files and viewers without read access get neither the earlier count nor the list.
 
 Each link shows the version, author with the usual author tag, time, excerpt
 or file, and opening text. It opens the saved version and file in Annotate.
 The `thread` parameter selects and focuses the card in Open, Sent or Resolved
-according to the discussion when it loads.
+according to the discussion when it loads. Typing, choosing a filter or
+selecting another thread cancels a pending request to focus the card.
 The original discussion owns replies and actions. Back returns to the source
 version. No anchor or comment is copied.
 
 Read one page of up to 100 open threads initially. Show a lower bound with
 `+` while more pages remain, or offer to check earlier versions when the page
 has no matches. Each **Load more comments** checks one additional page.
-Refresh the requested pages with the discussion. A failed refresh replaces
-the badge count with **Check earlier** and offers retry.
+Refresh the requested pages with the discussion. A failed read shows
+**Check earlier** and offers retry. Label cached results as previously
+loaded and omit the disclosure without results or a next page. Loss of
+access clears the badge and cached entries.
 At a confirmed zero, remove the section and distinguish an empty version
 from an empty discussion across this and earlier versions.
 

@@ -546,7 +546,9 @@ function ArtifactReview({
     return () => { activeArtifact.current = null; };
   }, [selectedArtifactId]);
 
+  const retryHistory = useRef<(() => Promise<void>) | null>(null);
   const refreshLinkedDetails = useCallback(async (): Promise<void> => {
+    if (retryHistory.current) return retryHistory.current();
     if (selectedArtifactId === null || projectId === "") return;
     try {
       const latest = await api.artifact(projectId, selectedArtifactId);
@@ -778,23 +780,37 @@ function ArtifactReview({
       : current);
     catalog.replaceArtifact(artifact);
   };
-  const refreshRelease = async (): Promise<void> => {
+  const refreshRelease = async (current = () => true): Promise<void> => {
     if (selectedArtifactId === null) return;
     const [latest, history] = await Promise.all([
       api.artifact(projectId, selectedArtifactId),
       api.versions(projectId, selectedArtifactId),
     ]);
-    if (activeArtifact.current !== selectedArtifactId) return;
+    if (activeArtifact.current !== selectedArtifactId || !current()) return;
     setDetails(latest);
     setVersions(history);
     updateArtifact(latest.artifact);
   };
   // A comment from Review or WebMCP can capture a new linked version.
+  const missingHistory = selectedVersion !== null && !versions.some(({version}) => version.id === selectedVersionId);
   useEffect(() => {
-    if (selectedVersion && !versions.some(({version}) => version.id === selectedVersion.version.id)) {
-      void refreshRelease().catch(setDetailError);
-    }
-  }, [selectedVersion?.version.id]);
+    if (!missingHistory) return undefined;
+    let loading = false;
+    const refresh = async () => {
+      if (loading) return;
+      loading = true;
+      try {
+        await refreshRelease(() => retryHistory.current === refresh);
+      } catch {
+        // Keep the readable document. The next visible linked poll retries.
+      } finally {
+        loading = false;
+      }
+    };
+    retryHistory.current = refresh;
+    void refresh();
+    return () => { retryHistory.current = null; };
+  }, [missingHistory, projectId, selectedArtifactId, selectedVersionId]);
 
   const transferOwnership = async (ownerPrincipalId: string): Promise<void> => {
     if (details === null) return;
@@ -1756,6 +1772,7 @@ function ArtifactReview({
                 onViewFiles={viewFiles}
                 onAnnotateModeChange={changeHtmlAnnotateMode}
                 onSelectAnnotation={(threadId) => {
+                  if (threadId !== null) requestedThread.current = null;
                   comments.selectThread(threadId);
                   if (threadId !== null) {
                     setInspectorTab("comments");

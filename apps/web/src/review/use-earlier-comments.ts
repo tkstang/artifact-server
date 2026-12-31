@@ -3,6 +3,10 @@ import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {api, ApiError, type CommentThread} from "@/api/client";
 import type {VersionListItem} from "./review-history.tsx";
 
+function accessLost(error: Error): boolean {
+  return error instanceof ApiError && [401, 403, 404, 410].includes(error.status);
+}
+
 interface EarlierPage {
   readonly threads: readonly CommentThread[];
   readonly more: boolean;
@@ -67,8 +71,9 @@ export function useEarlierComments(
       setError(null);
     } catch (caught) {
       if (current === request.current) {
-        if (caught instanceof ApiError && [401, 403, 404, 410].includes(caught.status)) setResult(null);
-        setError(caught instanceof Error ? caught : new Error("Earlier comments could not be loaded."));
+        const failure = caught instanceof Error ? caught : new Error("Earlier comments could not be loaded.");
+        if (accessLost(failure)) setResult(null);
+        setError(failure);
       }
     } finally {
       if (current === request.current) setLoading(false);
@@ -90,7 +95,7 @@ export function useEarlierComments(
   const count = threads.length === 0 ? null : `${threads.length}${more ? "+" : ""}`;
   const badge = count !== null && error === null
     ? {text: `${count} earlier`, label: `, ${count} on earlier versions`}
-    : more || (error !== null && page !== null) ? {text: "Check earlier", label: ", check earlier versions"} : null;
+    : more || (error !== null && !accessLost(error)) ? {text: "Check earlier", label: ", check earlier versions"} : null;
   return {
     badge,
     count,

@@ -291,3 +291,78 @@ for (const writer of ["Review", "WebMCP"]) {
     }
   });
 }
+
+for (const scenario of ["out of order", "failed then retried", "failed after navigation"]) {
+  test(`CMT-024-F: linked history answers ${scenario} keep the latest capture`, async ({browser}) => {
+    const fixture = await startLinkedFixture(browser);
+    const {page} = fixture;
+    const release = Promise.withResolvers<void>();
+    try {
+      await installFakeModelContext(fixture.context);
+      await page.clock.install();
+      const source = path.join(fixture.linkRoot, "survey.html");
+      await writeFile(source, pageHtml("Survey", "Draft one"));
+      const linked = await linkOverApi(fixture, {
+        idempotencyKey: "linked-history-survey", name: "Survey", path: source,
+      });
+      await createThreadOverApi(fixture, {
+        artifactId: linked.artifact.id, versionId: linked.version.id,
+        body: "First reading.", idempotencyKey: "linked-history-first",
+      });
+      await page.goto(`${fixture.server.baseUrl}/review?project=prj_default&artifact=${linked.artifact.id}`);
+      await expect(page.getByRole("article").filter({hasText: "First reading."})).toBeVisible();
+      const history = "**/versions?*";
+      const failHistory = async () => {
+        const failure = page.waitForEvent("requestfailed", (request) => new URL(request.url()).pathname.endsWith("/versions"));
+        release.resolve();
+        await failure;
+      };
+      const held = Promise.withResolvers<void>();
+      await page.route(history, async (route) => {
+        const response = await route.fetch();
+        held.resolve();
+        await release.promise;
+        if (scenario === "out of order") await route.fulfill({response});
+        else await route.abort();
+      }, {times: 1});
+      await writeFile(source, pageHtml("Survey", "Draft two"));
+      await callTool(page, "artifact_server_comment", {body: "Second reading."});
+      await held.promise;
+      const second = page.getByRole("article").filter({hasText: "Second reading."});
+      await expect(second).toBeVisible();
+      if (scenario === "out of order") {
+        await writeFile(source, pageHtml("Survey", "Draft three"));
+        await callTool(page, "artifact_server_comment", {body: "Third reading."});
+        const count = page.getByRole("tab", {name: "Comments 1, 2 on earlier versions"});
+        await expect(count).toBeVisible();
+        const late = page.waitForResponse(history);
+        release.resolve();
+        await (await late).finished();
+        await page.getByRole("tab", {name: "History"}).click();
+        await expect(page.getByRole("button", {name: "View history for v3, current"})).toBeVisible();
+        await expect(count).toBeVisible();
+      } else if (scenario === "failed after navigation") {
+        const other = path.join(fixture.linkRoot, "chart.html");
+        await writeFile(other, pageHtml("Chart", "Overview"));
+        const chart = await linkOverApi(fixture, {
+          idempotencyKey: "linked-history-chart", name: "Chart", path: other,
+        });
+        await callTool(page, "artifact_server_open", {artifactId: chart.artifact.id});
+        await failHistory();
+        await page.getByRole("tab", {name: "History"}).click();
+        await expect(page.getByRole("heading", {name: "Chart", exact: true})).toBeVisible();
+        await expect(page.getByRole("alert")).toHaveCount(0);
+      } else {
+        await second.getByRole("button", {name: "Resolve"}).click();
+        await expect(page.getByText("No open comments on this version.")).toBeVisible();
+        await failHistory();
+        await page.clock.fastForward(8_000);
+        await expect(page.getByRole("region", {name: "1 open on earlier versions"}).getByRole("link")).toContainText("First reading.");
+        await expect(page.getByRole("alert")).toHaveCount(0);
+      }
+    } finally {
+      release.resolve();
+      await stopLinkedFixture(fixture);
+    }
+  });
+}
