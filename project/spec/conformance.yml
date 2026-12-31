@@ -5397,7 +5397,7 @@ requirements:
     owner: web-application
     source: {file: artifact-server-product-spec.html, anchor: markdown-preview}
     acceptance:
-      behavior: {id: MDV-003-B, description: "Load nested bundled images including encoded names, keep an anchored comment on the rendered document through a theme switch and reload, open a web link in a new tab without an opener, select another Markdown file of the same version from a link, and see no comment on a later version; in full screen at 375 px the views stay reachable and Source pauses annotation."}
+      behavior: {id: MDV-003-B, description: "Load nested bundled images including encoded names, keep an anchored comment on the rendered document through a theme switch and reload, open a web link in a new tab without an opener, select another Markdown file of the same version from a link, and see the comment on a later version only as a link to its original version, with no card or marker there; in full screen at 375 px the views stay reachable and Source pauses annotation."}
       failure: {id: MDV-003-F, description: "A delayed source response for a previous version cannot replace the newly selected version, and links or images to files absent from the version stay inert text."}
     deployments: *all
     status: behavior_verified
@@ -5407,8 +5407,8 @@ requirements:
       - deployment: local
         tests: [MDV-003-B, MDV-003-F]
         result: pass
-        run: project/evidence/markdown-preview-browser.json
-        recorded_at: "2026-12-14T01:33:25.000Z"
+        run: project/evidence/mdv-003-markdown-comments-browser.json
+        recorded_at: "2026-12-31T14:11:50.387Z"
 
   - id: MDV-004
     kind: constraint

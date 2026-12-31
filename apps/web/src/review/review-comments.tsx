@@ -262,7 +262,10 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
     setChanging(null);
     if (updated === null) return;
     setResolved(updated.state === "resolved" ? updated : null);
-    if (undo) session.selectThread(updated.id);
+    if (undo) {
+      cancelLink();
+      session.selectThread(updated.id);
+    }
     // Preserve focus if the user moved elsewhere while saving.
     window.requestAnimationFrame(() => {
       if (document.activeElement !== document.body && document.activeElement !== origin) return;

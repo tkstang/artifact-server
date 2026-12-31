@@ -72,6 +72,7 @@ Each entry gives the PR, the requirement IDs, the main files and any Ports notes
 
 ### CMT-024 Open comments on earlier versions
 
+- **PR:** #17. It changed the acceptance criterion of `MDV-003-B`.
 - **Behaviour:** Review counts unresolved earlier threads, including Sent, separately from the selected version’s Open and Sent filters. Follow links into the matching filter on the original file. Compare publication numbers even after a restore. Retry missing linked history on the visible poll. Keep late history responses and delayed thread selection from overriding newer choices.
 - **Files:** `apps/web/src/review/use-earlier-comments.ts`, `use-review-comments.ts`, `review-routes.ts`, `review-app.tsx`, `review-comments.tsx`, `october/comments.css`, `tests/browser/earlier-comments.spec.ts`, `tests/browser/markdown-preview.spec.ts`, `tests/browser/linked-artifacts.spec.ts`, `project/evidence/cmt-024-earlier-comments-browser.json`.
 - **Ports:** none yet.
