@@ -288,7 +288,9 @@ test.describe("Native Markdown review", () => {
       await fixture.page.goto(reviewUrl(fixture, next));
       await expect(document.getByRole("heading", {name: "New document"})).toBeVisible();
       await fixture.page.getByRole("tab", {name: /^Comments/u}).click();
-      await expect(fixture.page.getByText("Markdown anchored feedback", {exact: true})).toHaveCount(0);
+      await expect(fixture.page.getByRole("region", {name: "1 open on earlier versions"})
+        .getByRole("link").filter({hasText: "Markdown anchored feedback"})).toHaveAttribute("href", new RegExp(publication.version.id, "u"));
+      await expect(fixture.page.getByRole("article").filter({hasText: "Markdown anchored feedback"})).toHaveCount(0);
       await expect(document.locator("button[data-plannotator-marker]")).toHaveCount(0);
 
       await fixture.page.goto(`${reviewUrl(fixture, publication)}&view=focus`);
