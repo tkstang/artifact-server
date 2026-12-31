@@ -454,11 +454,12 @@
   background: var(--as-hover);
 }
 
-.as-earlier-comments span:first-child {
+.as-earlier-comments a > span:first-child {
   align-items: baseline;
   display: flex;
+  flex-wrap: wrap;
   font-size: 0.8125rem;
-  gap: 0.4rem;
+  gap: 0.2rem 0.4rem;
 }
 
 .as-earlier-comments b {
@@ -467,7 +468,7 @@
 
 .as-earlier-comments strong,
 .as-earlier-comments small,
-.as-earlier-comments span {
+.as-earlier-comments a > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

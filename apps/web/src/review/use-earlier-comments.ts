@@ -9,7 +9,7 @@ interface EarlierPage {
 }
 
 // Re-read only the pages requested by the reader. An incremental Open query
-// would miss threads leaving Open on resolution or dispatch.
+// would miss threads leaving Open on resolution.
 async function readEarlier(
   projectId: string,
   artifactId: string,
@@ -19,7 +19,7 @@ async function readEarlier(
   const threads = new Map<string, CommentThread>();
   const readPage = async (cursor: string | null, remaining: number): Promise<boolean> => {
     const page = await api.comments(projectId, artifactId, {
-      cursor, dispatched: null, limit: 100, since: null, state: "open",
+      cursor, dispatched: "include", limit: 100, since: null, state: "open",
       versionId: earlier.size === 1 ? earlier.keys().next().value ?? null : null,
     });
     for (const thread of page.items) {
@@ -38,9 +38,9 @@ export function useEarlierComments(
   versionId: string | null,
   versions: readonly VersionListItem[],
 ) {
+  const selected = versions.find(({version}) => version.id === versionId
+    && version.artifactId === artifactId && version.projectId === projectId);
   const earlier = useMemo(() => {
-    const selected = versions.find(({version}) => version.id === versionId
-      && version.artifactId === artifactId && version.projectId === projectId);
     const numbers = new Map<string, number>();
     if (selected) {
       for (const {version} of versions) {
@@ -48,7 +48,7 @@ export function useEarlierComments(
       }
     }
     return numbers;
-  }, [artifactId, projectId, versionId, versions]);
+  }, [selected, versions]);
   const [result, setResult] = useState<{versions: typeof earlier; page: EarlierPage} | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [loading, setLoading] = useState(false);
@@ -88,9 +88,9 @@ export function useEarlierComments(
   const threads = page?.threads ?? [];
   const more = page?.more === true;
   const count = threads.length === 0 ? null : `${threads.length}${more ? "+" : ""}`;
-  const badge = count !== null
+  const badge = count !== null && error === null
     ? {text: `${count} earlier`, label: `, ${count} on earlier versions`}
-    : more ? {text: "Check earlier", label: ", check earlier versions"} : null;
+    : more || (error !== null && page !== null) ? {text: "Check earlier", label: ", check earlier versions"} : null;
   return {
     badge,
     count,
@@ -100,6 +100,8 @@ export function useEarlierComments(
     more,
     threads,
     versions: earlier,
-    empty: earlier.size === 0 || (page !== null && badge === null && error === null),
+    empty: earlier.size === 0
+      ? selected !== undefined
+      : page !== null && badge === null && error === null,
   };
 }

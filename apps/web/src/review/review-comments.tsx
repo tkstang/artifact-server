@@ -61,11 +61,11 @@ function holderName(dispatch: AgentDispatch): string {
 export interface ReviewCommentsInspectorHandle {
   readonly reload: () => Promise<void>;
   readonly compose: () => void;
-  readonly focusSelected: () => void;
 }
 
 /** The same discussion appears in the desktop inspector and the mobile sheet. */
 export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle, {
+  readonly requestedThread: React.RefObject<string | null>;
   readonly focusMode?: boolean;
   readonly canDeleteAny: boolean;
   readonly canDispatch: boolean;
@@ -77,6 +77,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   readonly shown?: boolean;
   readonly versionId: string | null;
 }>(function ReviewCommentsInspector({
+  requestedThread,
   focusMode = false,
   canDeleteAny,
   canDispatch,
@@ -137,7 +138,6 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
     await Promise.all([session.reload(), loadSent(), loadAgents()]);
   }, [loadAgents, loadSent, session.reload]);
   useImperativeHandle(ref, () => ({
-    focusSelected: () => selectedCard.current?.focus(),
     compose: () => {
       const root = commentsRoot.current;
       const input = root?.querySelector("div[data-new-thread-composer] textarea");
@@ -222,10 +222,25 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   const hasDestination = destination.connected.length > 0;
   const canSend = canDispatch && !dispatchUndo.pending && agentError === null && session.loadError === null;
 
+  const focusLinked = useRef(false);
+  useEffect(() => {
+    const id = requestedThread.current;
+    if (!id || !shown) return;
+    const thread = session.threads.find((item) => item.id === id && item.versionId === versionId);
+    const sent = sentThreads.some((item) => item.id === id && item.versionId === versionId);
+    if (!thread && !sent) return;
+    requestedThread.current = null;
+    focusLinked.current = true;
+    setView(sent ? "sent" : thread?.state === "resolved" ? "resolved" : "open");
+    session.selectThread(id);
+  }, [requestedThread, sentThreads, session, shown, versionId]);
+
   useEffect(() => {
     if (session.selectedThreadId === null) return undefined;
-    setView((previous) => previous === "all" ? previous : "open");
+    if (!focusLinked.current) setView((previous) => previous === "all" ? previous : "open");
     const frame = window.requestAnimationFrame(() => {
+      if (focusLinked.current) selectedCard.current?.focus();
+      focusLinked.current = false;
       selectedCard.current?.scrollIntoView({block: "nearest"});
     });
     return () => window.cancelAnimationFrame(frame);
@@ -687,6 +702,7 @@ function EarlierComments({earlier, expanded, focusMode}: {
               <span>
                 <b>v{earlier.versions.get(thread.versionId)}</b>
                 <strong title={thread.author.displayName}>{thread.author.displayName}</strong>
+                <AuthorTag author={thread.author} />
                 <time dateTime={thread.createdAt}>{formatTimestamp(thread.createdAt)}</time>
               </span>
               <small>{quote || thread.path || "Whole version"}</small>

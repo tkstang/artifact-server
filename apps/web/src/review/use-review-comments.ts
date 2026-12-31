@@ -241,15 +241,18 @@ export function useReviewComments({
 
   useEffect(() => {
     watermarkRef.current = threadWatermark(threads);
-    threadUpdatedAtRef.current = new Map(
-      threads.map((thread) => [thread.id, thread.updatedAt]),
-    );
+    // Sent cards belong to their own list. Only clear a selection removed
+    // from the list this hook owns.
     if (
       selectedThreadId !== null
+      && threadUpdatedAtRef.current.has(selectedThreadId)
       && !threads.some((thread) => thread.id === selectedThreadId)
     ) {
       setSelectedThreadId(null);
     }
+    threadUpdatedAtRef.current = new Map(
+      threads.map((thread) => [thread.id, thread.updatedAt]),
+    );
   }, [selectedThreadId, threads]);
 
   const poll = useCallback(async (): Promise<void> => {

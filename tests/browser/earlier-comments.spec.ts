@@ -1,7 +1,7 @@
 import {AxeBuilder} from "@axe-core/playwright";
 import {expect, test} from "@playwright/test";
 
-import {ApiClient} from "../support/agent-dispatch.js";
+import {ApiClient, issueApiKey, signInAdministrator} from "../support/agent-dispatch.js";
 import {insertMemberSession} from "../support/member-session.js";
 import {RestrictedAccessClient} from "../support/restricted-access.js";
 import {startBrowserFixture, stopBrowserFixture} from "./browser-fixture.js";
@@ -70,6 +70,10 @@ test("CMT-024-B: open comments stay with their original version and file", async
     workspace.searchParams.delete("view");
     await page.goto(workspace.href);
     await expect(page.getByRole("tab", {name: "Comments 1, 3 on earlier versions"})).toBeVisible();
+    await page.getByRole("button", {name: "Close inspector"}).click();
+    const inspector = page.getByRole("button", {name: "Open inspector, 3 on earlier versions"});
+    await expect(inspector.getByText("3 earlier")).toBeInViewport();
+    await inspector.click();
     await earlier.locator("summary").click();
     const shore = earlier.getByRole("link").filter({hasText: "Label the shore."});
     await expect(shore).toContainText("Survey reviewer");
@@ -101,6 +105,13 @@ test("CMT-024-B CMT-024-F: a visible discussion follows resolutions, reopening a
     const earlier = page.getByRole("region", {name: "1 open on earlier versions"});
     await page.getByRole("button", {name: "Comments 0 open, 1 on earlier versions"}).click();
     await expect(earlier).toBeVisible();
+    await page.route("**/comments?*state=open*", (route) => route.abort(), {times: 1});
+    await page.clock.fastForward(8_000);
+    await expect(page.getByRole("alert")).toContainText("Showing previously loaded earlier comments.");
+    const stale = page.getByRole("button", {name: "Comments 0 open, check earlier versions"});
+    await expect(stale.getByText("Check earlier")).toBeVisible();
+    await page.clock.fastForward(8_000);
+    await expect(page.getByRole("button", {name: "Comments 0 open, 1 on earlier versions"})).toBeVisible();
     const actor = new ApiClient(fixture.server, fixture.installation.apiToken);
     expect((await actor.setThreadState(first, note.id, "resolved")).status).toBe(200);
     await page.clock.fastForward(8_000);
@@ -200,6 +211,7 @@ test("CMT-024-B: earlier links are accessible in both themes on desktop and phon
       await button.click();
       const earlier = page.getByRole("region", {name: "1 open on earlier versions"});
       await expect(earlier.getByRole("link")).toBeInViewport();
+      await expect(earlier.getByText("Via API key")).toBeInViewport();
       await expect(page.getByRole("complementary", {name: "Comments"})).toHaveCSS("opacity", "1");
       const result = await new AxeBuilder({page}).exclude(".as-artifact-frame").withTags(["wcag2a", "wcag2aa"]).analyze();
       expect(result.violations).toEqual([]);
@@ -209,6 +221,85 @@ test("CMT-024-B: earlier links are accessible in both themes on desktop and phon
     await page.evaluate(() => localStorage.removeItem("artifact-review-theme"));
     await check("dark", 1440);
     await check("dark", 390);
+  } finally {
+    await stopBrowserFixture(fixture);
+  }
+});
+
+test("CMT-024-B: earlier comments include unresolved sends and open the original Sent or Resolved card", async ({browser}) => {
+  const fixture = await startBrowserFixture(browser);
+  const {page, server, installation} = fixture;
+  try {
+    const files = [htmlFile("index.html", "Tide chart")];
+    const first = await publishFiles(fixture, files);
+    const target = {artifactId: first.artifact.id, versionId: first.version.id};
+    const sent = await createThreadOverApi(fixture, {
+      ...target, body: "Check the tide times.", idempotencyKey: "earlier-sent-times",
+    });
+    const open = await createThreadOverApi(fixture, {
+      ...target, body: "Add a scale.", idempotencyKey: "earlier-open-scale",
+    });
+    const owner = new ApiClient(server, installation.apiToken);
+    const admin = await signInAdministrator(server, installation);
+    const key = await issueApiKey(server, admin, ["agent:connect"], "Chart editor");
+    const agent = await new ApiClient(server, key).registerAgent({
+      connectionKey: "earlier-chart-editor", displayName: "Chart editor", workingDirectory: "/work/chart",
+    });
+    expect((await owner.sendDispatch({
+      agentId: agent.id, idempotencyKey: "earlier-send-times", projectId: "prj_default", threadIds: [sent.id],
+    })).status).toBe(201);
+    const second = await publishFiles(fixture, files, {previous: first});
+    await page.goto(second.links.review);
+    await page.getByRole("button", {name: /Comments 0 open/u}).click();
+    const earlier = page.getByRole("region", {name: "2 open on earlier versions"});
+    await expect(earlier.getByRole("link")).toHaveCount(2);
+    const resolvedLink = earlier.getByRole("link").filter({hasText: open.body});
+    const href = await resolvedLink.getAttribute("href");
+    if (!href) throw new Error("Missing thread link");
+    expect((await owner.setThreadState(first, open.id, "resolved")).status).toBe(200);
+    await page.goto(new URL(href, server.baseUrl).href);
+    await expect(page.getByRole("article").filter({hasText: open.body})).toBeFocused();
+    await expect(page.getByRole("button", {name: "Resolved (1)"})).toHaveAttribute("aria-pressed", "true");
+    await page.goto(second.links.review);
+    await page.getByRole("button", {name: /Comments 0 open/u}).click();
+    const remaining = page.getByRole("region", {name: "1 open on earlier versions"});
+    await remaining.getByRole("link").filter({hasText: sent.body}).press("Enter");
+    const selected = page.getByRole("article").filter({hasText: sent.body});
+    await expect(selected).toBeFocused();
+    await expect(selected).toHaveAttribute("aria-current", "true");
+    await expect(page.getByRole("button", {name: "Sent (1)", exact: true})).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", {name: "Open (0)"})).toBeVisible();
+  } finally {
+    await stopBrowserFixture(fixture);
+  }
+});
+
+test("CMT-024-F: a full page of current comments cannot hide the only earlier link", async ({browser}) => {
+  const fixture = await startBrowserFixture(browser);
+  const {page} = fixture;
+  try {
+    const files = [htmlFile("index.html", "River survey")];
+    const first = await publishFiles(fixture, files);
+    await createThreadOverApi(fixture, {
+      artifactId: first.artifact.id, versionId: first.version.id,
+      body: "Original survey note.", idempotencyKey: "earlier-original-survey",
+    });
+    const second = await publishFiles(fixture, files, {previous: first});
+    const third = await publishFiles(fixture, files, {previous: second});
+    await Promise.all(Array.from({length: 100}, (_, index) => createThreadOverApi(fixture, {
+      artifactId: first.artifact.id, versionId: third.version.id,
+      body: `Reading ${index}.`, idempotencyKey: `current-reading-${index}`,
+    })));
+    await page.goto(third.links.review);
+    const button = page.getByRole("button", {name: "Comments 100 open, check earlier versions"});
+    await expect(button.getByText("Check earlier")).toBeVisible();
+    await button.click();
+    await page.locator("summary").filter({hasText: "More comments to check"}).click();
+    await page.getByRole("button", {name: "Load more comments"}).click();
+    await expect(page.getByRole("button", {name: "Comments 100 open, 1 on earlier versions"})).toBeVisible();
+    const earlier = page.getByRole("region", {name: "1 open on earlier versions"});
+    await expect(earlier.getByRole("link")).toHaveCount(1);
+    await expect(earlier.getByRole("link")).toContainText("Original survey note.");
   } finally {
     await stopBrowserFixture(fixture);
   }

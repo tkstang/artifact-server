@@ -435,20 +435,13 @@ function ArtifactReview({
     versionId: selectedVersionId,
     versions,
   });
-  // A Review link may request one existing thread. Only select it after the
-  // exact version's own authorized discussion and document have loaded.
-  const requestedThread = useRef(initialLocation.threadId);
+  // The inspector knows which filter contains the requested thread.
+  const requestedThread = useRef(initialLocation.threadId ?? null);
   useEffect(() => {
-    const id = requestedThread.current;
-    if (!id || !selectedVersion || selectedVersion.version.id !== initialLocation.versionId
-      || !comments.threads.some((thread) => thread.id === id && thread.versionId === selectedVersionId)) return;
-    requestedThread.current = null;
-    setInspectorTab("comments");
+    if (!requestedThread.current || selectedVersion?.version.id !== initialLocation.versionId) return;
     if (focusMode) setFocusCommentsOpen(true);
     else setInspectorOpen(true);
-    comments.selectThread(id);
-    window.requestAnimationFrame(() => commentsInspectorRef.current?.focusSelected());
-  }, [comments, focusMode, initialLocation.versionId, selectedVersion, selectedVersionId, setInspectorOpen]);
+  }, [focusMode, initialLocation.versionId, selectedVersion, setInspectorOpen]);
   const earlierBadge = comments.earlier.badge;
   const openCommentCount = comments.threads.filter(
     (thread) => thread.state === "open",
@@ -796,6 +789,13 @@ function ArtifactReview({
     setVersions(history);
     updateArtifact(latest.artifact);
   };
+  // A comment from Review or WebMCP can capture a new linked version.
+  useEffect(() => {
+    if (selectedVersion && !versions.some(({version}) => version.id === selectedVersion.version.id)) {
+      void refreshRelease().catch(setDetailError);
+    }
+  }, [selectedVersion?.version.id]);
+
   const transferOwnership = async (ownerPrincipalId: string): Promise<void> => {
     if (details === null) return;
     const {artifact} = details;
@@ -1582,6 +1582,7 @@ function ArtifactReview({
                     canDeleteAny={canDeleteAnyComment}
                     canDispatch={canManageArtifacts}
                     principalId={session.principal.id}
+                    requestedThread={requestedThread}
                     ref={commentsInspectorRef}
                     session={comments}
                     focusMode
@@ -1662,7 +1663,7 @@ function ArtifactReview({
               {!inspectorOpen ? (
                 <IconButton
                   keyShortcuts="]"
-                  label="Open inspector"
+                  label={`Open inspector${earlierBadge?.label ?? ""}`}
                   opens="inspector"
                   onClick={() => {
                     if (phoneScreen.matches) setCatalogOpen(false);
@@ -1671,6 +1672,7 @@ function ArtifactReview({
                   title="Open inspector (])"
                 >
                   <HugeiconsIcon icon={PanelRightIcon} strokeWidth={1.8} />
+                  {earlierBadge ? <span className="as-earlier-count">{earlierBadge.text}</span> : null}
                 </IconButton>
               ) : null}
             </div>
@@ -1936,6 +1938,7 @@ function ArtifactReview({
                   canDeleteAny={canDeleteAnyComment}
                   canDispatch={canManageArtifacts}
                   principalId={session.principal.id}
+                  requestedThread={requestedThread}
                   ref={commentsInspectorRef}
                   session={comments}
                   versionId={selectedVersionId}

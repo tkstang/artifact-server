@@ -72,8 +72,8 @@ Each entry gives the PR, the requirement IDs, the main files and any Ports notes
 
 ### CMT-024 Open comments on earlier versions
 
-- **Behaviour:** Review counts earlier Open threads separately and links back to their version, file and thread. Keep the version-number comparison independent of which version is current. Keep Sent out of Open.
-- **Files:** `apps/web/src/review/use-earlier-comments.ts`, `use-review-comments.ts`, `review-routes.ts`, `review-app.tsx`, `review-comments.tsx`, `october/comments.css`, `tests/browser/earlier-comments.spec.ts`, `project/evidence/cmt-024-earlier-comments-browser.json`.
+- **Behaviour:** Review counts unresolved earlier threads, including Sent, separately from the selected version’s Open and Sent filters. Follow links into the matching filter on the original file. Compare publication numbers even after a restore and refresh history when comments capture a linked source.
+- **Files:** `apps/web/src/review/use-earlier-comments.ts`, `use-review-comments.ts`, `review-routes.ts`, `review-app.tsx`, `review-comments.tsx`, `october/comments.css`, `tests/browser/earlier-comments.spec.ts`, `tests/browser/linked-artifacts.spec.ts`, `project/evidence/cmt-024-earlier-comments-browser.json`.
 - **Ports:** none yet.
 
 ### October design layer

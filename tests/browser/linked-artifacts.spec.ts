@@ -20,6 +20,8 @@ import {
   type TestInstallation,
 } from "../support/runtime-harness.js";
 import {localLogin} from "./browser-fixture.js";
+import {createThreadOverApi} from "./comment-api.js";
+import {callTool, installFakeModelContext} from "./webmcp-fake.js";
 
 /** The link answer these tests read, mirroring the HTTP response shaping. */
 const linkedPublicationSchema = z.object({
@@ -253,3 +255,39 @@ test.describe("Linked artifacts", () => {
     }
   });
 });
+
+for (const writer of ["Review", "WebMCP"]) {
+  test(`CMT-024-B: a linked capture by ${writer} refreshes earlier comments without reloading`, async ({browser}) => {
+    const fixture = await startLinkedFixture(browser);
+    const {page} = fixture;
+    try {
+      if (writer === "WebMCP") await installFakeModelContext(fixture.context);
+      const source = path.join(fixture.linkRoot, "survey.html");
+      await writeFile(source, pageHtml("Survey", "Draft one"));
+      const linked = await linkOverApi(fixture, {
+        idempotencyKey: "earlier-linked-survey", name: "Survey", path: source,
+      });
+      await createThreadOverApi(fixture, {
+        artifactId: linked.artifact.id, versionId: linked.version.id,
+        body: "Original survey.", idempotencyKey: "earlier-linked-comment",
+      });
+      await page.goto(`${fixture.server.baseUrl}/review?project=prj_default&artifact=${linked.artifact.id}`);
+      await expect(page.getByRole("article").filter({hasText: "Original survey."})).toBeVisible();
+      await writeFile(source, pageHtml("Survey", "Draft two"));
+      if (writer === "WebMCP") {
+        await callTool(page, "artifact_server_comment", {body: "Second survey."});
+      } else {
+        await page.getByRole("button", {name: "Add a comment"}).click();
+        await page.getByRole("textbox", {name: "Add a comment"}).fill("Second survey.");
+        await page.getByRole("button", {name: "Post comment"}).click();
+      }
+      await expect(page.getByRole("article").filter({hasText: "Second survey."})).toBeVisible();
+      const earlier = page.getByRole("region", {name: "1 open on earlier versions"});
+      await earlier.locator("summary").click();
+      await expect(earlier.getByRole("link")).toContainText("Original survey.");
+      await expect(page.getByRole("button", {name: "View history for v2, current"})).toBeVisible();
+    } finally {
+      await stopLinkedFixture(fixture);
+    }
+  });
+}
