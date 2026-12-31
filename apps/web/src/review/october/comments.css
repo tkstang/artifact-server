@@ -397,3 +397,94 @@
     gap: 0.25rem;
   }
 }
+
+/* Earlier discussions are links, separate from this version's actions. */
+.as-earlier-count {
+  background: var(--as-annotation-wash);
+  border-radius: 999px;
+  color: var(--as-text);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.1rem 0.4rem;
+  white-space: nowrap;
+}
+
+.as-tab:has(.as-earlier-count) {
+  display: grid;
+  gap: 0 0.25rem;
+  grid-template-columns: auto auto;
+}
+
+.as-tab .as-earlier-count {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+
+@container preview-panel (max-width: 26rem) {
+  .as-focus-controls__comments:has(.as-earlier-count) {
+    flex-direction: column;
+    gap: 0;
+  }
+}
+
+.as-earlier-comments {
+  border-bottom: 1px solid var(--as-border);
+  font-size: 0.875rem;
+  padding: 0 1rem;
+}
+
+.as-earlier-comments summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0.85rem 0;
+}
+
+.as-earlier-comments a {
+  background: var(--as-surface-raised);
+  border-radius: var(--as-radius);
+  color: var(--as-text);
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 0.6rem;
+  padding: 0.65rem 0.75rem;
+  text-decoration: none;
+}
+
+.as-earlier-comments a:hover {
+  background: var(--as-hover);
+}
+
+.as-earlier-comments a > span:first-child {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.8125rem;
+  gap: 0.2rem 0.4rem;
+}
+
+.as-earlier-comments b {
+  color: var(--as-iris);
+}
+
+.as-earlier-comments strong,
+.as-earlier-comments small,
+.as-earlier-comments a > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.as-earlier-comments time,
+.as-earlier-comments small {
+  color: var(--as-subtle);
+  font-size: 0.75rem;
+}
+
+.as-earlier-comments time {
+  margin-left: auto;
+}
+
+.as-earlier-comments small {
+  border-left: 3px solid var(--as-annotation);
+  padding-left: 0.45rem;
+}

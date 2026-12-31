@@ -2985,6 +2985,25 @@ requirements:
     depends_on: [CMT-014]
     evidence: []
 
+  - id: CMT-024
+    kind: behavior
+    behavior: Review counts earlier open comments separately and links each one to its original version, file and thread.
+    owner: artifact-comments
+    source: {file: artifact-comments-spec.md, anchor: earlier-open-comments}
+    acceptance:
+      behavior: {id: CMT-024-B, description: "Navigate between three versions, open a link by keyboard, see the original author, anchor and replies, and return with Back. Include unresolved sends and land in the matching filter unless the reader has already acted. Resolution, reopening, new comments and linked captures update the count. Check author tags in both themes at desktop and phone widths and the closed inspector badge."}
+      failure: {id: CMT-024-F, description: "Exclude later versions, hide earlier discussions from public and unauthorized viewers, flag failed reads and cached totals, and check further pages even when the first has only current comments. Retry missing linked history and ignore late results and failures."}
+    deployments: *all
+    status: behavior_verified
+    proof_gap: Local Chromium covers the production web build. Firefox, WebKit and team deployments remain unrecorded.
+    depends_on: [CMT-001, CMT-005, CMT-006, CMT-015]
+    evidence:
+      - deployment: local
+        tests: [CMT-024-B, CMT-024-F]
+        result: pass
+        run: project/evidence/cmt-024-earlier-comments-browser.json
+        recorded_at: "2026-12-31T07:01:21.278Z"
+
   - id: ADM-001
     kind: behavior
     behavior: Artifact Server ships one canonical React application for Review and settings, plus the isolated Review frame; every former application route redirects to the equivalent canonical destination without serving or loading a legacy application bundle.
@@ -5378,7 +5397,7 @@ requirements:
     owner: web-application
     source: {file: artifact-server-product-spec.html, anchor: markdown-preview}
     acceptance:
-      behavior: {id: MDV-003-B, description: "Load nested bundled images including encoded names, keep an anchored comment on the rendered document through a theme switch and reload, open a web link in a new tab without an opener, select another Markdown file of the same version from a link, and see no comment on a later version; in full screen at 375 px the views stay reachable and Source pauses annotation."}
+      behavior: {id: MDV-003-B, description: "Load nested bundled images including encoded names, keep an anchored comment on the rendered document through a theme switch and reload, open a web link in a new tab without an opener, select another Markdown file of the same version from a link, and see the comment on a later version only as a link to its original version, with no card or marker there; in full screen at 375 px the views stay reachable and Source pauses annotation."}
       failure: {id: MDV-003-F, description: "A delayed source response for a previous version cannot replace the newly selected version, and links or images to files absent from the version stay inert text."}
     deployments: *all
     status: behavior_verified
@@ -5388,8 +5407,8 @@ requirements:
       - deployment: local
         tests: [MDV-003-B, MDV-003-F]
         result: pass
-        run: project/evidence/markdown-preview-browser.json
-        recorded_at: "2026-12-14T01:33:25.000Z"
+        run: project/evidence/mdv-003-markdown-comments-browser.json
+        recorded_at: "2026-12-31T14:11:50.387Z"
 
   - id: MDV-004
     kind: constraint

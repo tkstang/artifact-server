@@ -68,6 +68,8 @@ Artifact Server gives teams a self-hosted place to organize and collaborate on t
   <img src="./docs/assets/team-collaboration.svg" alt="Team members add comments to exact artifact versions" width="395">
 </p>
 
+Review shows open comments from earlier versions separately from the current discussion. Each link opens the original version and selects the thread.
+
 Artifact Server includes a built-in MCP server and a portable Agent Skill. Agents publish and update versioned artifacts. Teams review, comment on, and share the same work.
 
 Connect the agent and install the skill:

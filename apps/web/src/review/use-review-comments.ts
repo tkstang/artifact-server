@@ -17,6 +17,8 @@ import {
 } from "@/components/comments/comment-poll";
 import {reviewAnchorSchema, type ReviewAnnotation} from "@/review-frame/protocol";
 
+import type {VersionListItem} from "./review-history.tsx";
+import {useEarlierComments} from "./use-earlier-comments.ts";
 import type {ReviewCommentAnchor} from "./markdown-source.ts";
 
 const threadPageSize = 100;
@@ -102,6 +104,7 @@ export async function loadConversations(
 }
 
 export interface ReviewCommentSession {
+  readonly earlier: ReturnType<typeof useEarlierComments>;
   readonly artifactId: string | null;
   readonly activePath: string | null;
   readonly openPath: (path: string) => void;
@@ -143,7 +146,9 @@ export function useReviewComments({
   onVersionChanged,
   projectId,
   versionId,
+  versions,
 }: {
+  readonly versions: readonly VersionListItem[];
   readonly artifactId: string | null;
   readonly activePath: string | null;
   readonly openPath: (path: string) => void;
@@ -152,6 +157,7 @@ export function useReviewComments({
   readonly projectId: string;
   readonly versionId: string | null;
 }): ReviewCommentSession {
+  const earlier = useEarlierComments(projectId, artifactId, versionId, versions);
   const [threads, setThreads] = useState<readonly CommentThread[]>([]);
   const [repliesByThread, setRepliesByThread] = useState<ReadonlyMap<
     string,
@@ -235,15 +241,18 @@ export function useReviewComments({
 
   useEffect(() => {
     watermarkRef.current = threadWatermark(threads);
-    threadUpdatedAtRef.current = new Map(
-      threads.map((thread) => [thread.id, thread.updatedAt]),
-    );
+    // Sent cards belong to their own list. Only clear a selection removed
+    // from the list this hook owns.
     if (
       selectedThreadId !== null
+      && threadUpdatedAtRef.current.has(selectedThreadId)
       && !threads.some((thread) => thread.id === selectedThreadId)
     ) {
       setSelectedThreadId(null);
     }
+    threadUpdatedAtRef.current = new Map(
+      threads.map((thread) => [thread.id, thread.updatedAt]),
+    );
   }, [selectedThreadId, threads]);
 
   const poll = useCallback(async (): Promise<void> => {
@@ -290,7 +299,13 @@ export function useReviewComments({
     }
   }, [artifactId, isCurrent, ownership, projectId, versionId]);
 
-  useCommentPoll(poll, active);
+  useCommentPoll(async () => {
+    await Promise.all([poll(), earlier.loading ? undefined : earlier.load()]);
+  }, active);
+
+  const refresh = useCallback(async () => {
+    await Promise.all([reload(), earlier.load()]);
+  }, [reload, earlier.load]);
 
   const submit = useCallback(async (
     body: string,
@@ -427,11 +442,12 @@ export function useReviewComments({
     changeState,
     createReply,
     deleteReply,
+    earlier,
     error,
     loadError: loadError ?? pollError,
     loading,
     projectId,
-    reload,
+    reload: refresh,
     repliesByThread,
     selectedThreadId,
     selectionRequest,

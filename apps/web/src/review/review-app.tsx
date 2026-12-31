@@ -433,7 +433,16 @@ function ArtifactReview({
     onVersionChanged: followCommentVersion,
     projectId,
     versionId: selectedVersionId,
+    versions,
   });
+  // The inspector knows which filter contains the requested thread.
+  const requestedThread = useRef(initialLocation.threadId ?? null);
+  useEffect(() => {
+    if (!requestedThread.current || selectedVersion?.version.id !== initialLocation.versionId) return;
+    if (focusMode) setFocusCommentsOpen(true);
+    else setInspectorOpen(true);
+  }, [focusMode, initialLocation.versionId, selectedVersion, setInspectorOpen]);
+  const earlierBadge = comments.earlier.badge;
   const openCommentCount = comments.threads.filter(
     (thread) => thread.state === "open",
   ).length;
@@ -537,7 +546,9 @@ function ArtifactReview({
     return () => { activeArtifact.current = null; };
   }, [selectedArtifactId]);
 
+  const retryHistory = useRef<(() => Promise<void>) | null>(null);
   const refreshLinkedDetails = useCallback(async (): Promise<void> => {
+    if (retryHistory.current) return retryHistory.current();
     if (selectedArtifactId === null || projectId === "") return;
     try {
       const latest = await api.artifact(projectId, selectedArtifactId);
@@ -597,6 +608,8 @@ function ArtifactReview({
       path: selectedPath,
       projectId,
       versionId: selectedVersionId,
+      threadId: initialLocation.versionId === selectedVersionId && initialLocation.path === selectedPath
+        ? initialLocation.threadId ?? null : null,
       view: focusMode ? "focus" : null,
     });
     window.history.replaceState(window.history.state, "", href);
@@ -767,17 +780,38 @@ function ArtifactReview({
       : current);
     catalog.replaceArtifact(artifact);
   };
-  const refreshRelease = async (): Promise<void> => {
+  const refreshRelease = async (current = () => true): Promise<void> => {
     if (selectedArtifactId === null) return;
     const [latest, history] = await Promise.all([
       api.artifact(projectId, selectedArtifactId),
       api.versions(projectId, selectedArtifactId),
     ]);
-    if (activeArtifact.current !== selectedArtifactId) return;
+    if (activeArtifact.current !== selectedArtifactId || !current()) return;
     setDetails(latest);
     setVersions(history);
     updateArtifact(latest.artifact);
   };
+  // A comment from Review or WebMCP can capture a new linked version.
+  const missingHistory = selectedVersion !== null && !versions.some(({version}) => version.id === selectedVersionId);
+  useEffect(() => {
+    if (!missingHistory) return undefined;
+    let loading = false;
+    const refresh = async () => {
+      if (loading) return;
+      loading = true;
+      try {
+        await refreshRelease(() => retryHistory.current === refresh);
+      } catch {
+        // Keep the readable document. The next visible linked poll retries.
+      } finally {
+        loading = false;
+      }
+    };
+    retryHistory.current = refresh;
+    void refresh();
+    return () => { retryHistory.current = null; };
+  }, [missingHistory, projectId, selectedArtifactId, selectedVersionId]);
+
   const transferOwnership = async (ownerPrincipalId: string): Promise<void> => {
     if (details === null) return;
     const {artifact} = details;
@@ -1413,7 +1447,7 @@ function ArtifactReview({
                   ) : null}
                   <button
                     aria-controls="review-focus-comments"
-                    aria-label={`Comments ${openCommentCount} open`}
+                    aria-label={`Comments ${openCommentCount} open${earlierBadge?.label ?? ""}`}
                     aria-expanded={focusCommentsOpen}
                     aria-keyshortcuts={shortcuts.enabled ? "]" : undefined}
                     className="as-button as-focus-controls__button as-focus-controls__comments"
@@ -1424,8 +1458,9 @@ function ArtifactReview({
                     type="button"
                   >
                     <HugeiconsIcon aria-hidden="true" icon={Comment01Icon} strokeWidth={1.8} />
-                    Comments
+                    <span>Comments</span>
                     <span className="as-focus-controls__count">{openCommentCount > 99 ? "99+" : openCommentCount}</span>
+                    {earlierBadge === null ? null : <span className="as-earlier-count">{earlierBadge.text}</span>}
                   </button>
                   <ReviewShareControl
                     {...share}
@@ -1563,8 +1598,10 @@ function ArtifactReview({
                     canDeleteAny={canDeleteAnyComment}
                     canDispatch={canManageArtifacts}
                     principalId={session.principal.id}
+                    requestedThread={requestedThread}
                     ref={commentsInspectorRef}
                     session={comments}
+                    focusMode
                     shown={focusCommentsOpen}
                     versionId={selectedVersionId}
                   />
@@ -1642,7 +1679,7 @@ function ArtifactReview({
               {!inspectorOpen ? (
                 <IconButton
                   keyShortcuts="]"
-                  label="Open inspector"
+                  label={`Open inspector${earlierBadge?.label ?? ""}`}
                   opens="inspector"
                   onClick={() => {
                     if (phoneScreen.matches) setCatalogOpen(false);
@@ -1651,6 +1688,7 @@ function ArtifactReview({
                   title="Open inspector (])"
                 >
                   <HugeiconsIcon icon={PanelRightIcon} strokeWidth={1.8} />
+                  {earlierBadge ? <span className="as-earlier-count">{earlierBadge.text}</span> : null}
                 </IconButton>
               ) : null}
             </div>
@@ -1734,6 +1772,7 @@ function ArtifactReview({
                 onViewFiles={viewFiles}
                 onAnnotateModeChange={changeHtmlAnnotateMode}
                 onSelectAnnotation={(threadId) => {
+                  if (threadId !== null) requestedThread.current = null;
                   comments.selectThread(threadId);
                   if (threadId !== null) {
                     setInspectorTab("comments");
@@ -1869,7 +1908,7 @@ function ArtifactReview({
           >
             <header className="as-pane-header as-inspector__header">
               <div aria-label="Artifact inspector" className="as-tabs" role="tablist">
-                <InspectorTabButton active={inspectorTab === "comments"} count={openCommentCount} label="Comments" onClick={() => setInspectorTab("comments")} tab="comments" />
+                <InspectorTabButton active={inspectorTab === "comments"} count={openCommentCount} earlierBadge={earlierBadge} label="Comments" onClick={() => setInspectorTab("comments")} tab="comments" />
                 <InspectorTabButton active={inspectorTab === "files"} count={selectedVersion?.manifest.entries.length ?? 0} label="Files" onClick={() => setInspectorTab("files")} tab="files" />
                 <InspectorTabButton active={inspectorTab === "history"} count={versions.length} label="History" onClick={() => setInspectorTab("history")} tab="history" />
                 <InspectorTabButton active={inspectorTab === "details"} label="Details" onClick={() => setInspectorTab("details")} tab="details" />
@@ -1916,6 +1955,7 @@ function ArtifactReview({
                   canDeleteAny={canDeleteAnyComment}
                   canDispatch={canManageArtifacts}
                   principalId={session.principal.id}
+                  requestedThread={requestedThread}
                   ref={commentsInspectorRef}
                   session={comments}
                   versionId={selectedVersionId}
@@ -1982,6 +2022,7 @@ function ArtifactReview({
 }
 
 function InspectorTabButton({
+  earlierBadge,
   active,
   count,
   label,
@@ -1989,6 +2030,7 @@ function InspectorTabButton({
   tab,
 }: {
   readonly active: boolean;
+  readonly earlierBadge?: {readonly text: string; readonly label: string} | null;
   readonly count?: number;
   readonly label: string;
   readonly onClick: () => void;
@@ -1997,7 +2039,7 @@ function InspectorTabButton({
   return (
     <button
       aria-controls="review-inspector-panel"
-      aria-label={count === undefined ? label : `${label} ${count}`}
+      aria-label={count === undefined ? label : `${label} ${count}${earlierBadge?.label ?? ""}`}
       aria-selected={active}
       className="as-tab"
       data-active={active}
@@ -2025,6 +2067,7 @@ function InspectorTabButton({
         : label}
       {count === undefined || tab !== "comments" || count === 0
         ? null : <span>{count > 99 ? "99+" : count}</span>}
+      {earlierBadge ? <small className="as-earlier-count">{earlierBadge.text}</small> : null}
     </button>
   );
 }

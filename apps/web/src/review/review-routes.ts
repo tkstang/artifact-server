@@ -71,6 +71,7 @@ function parsePathSegment(segment: string | undefined): string | null {
 }
 
 interface ReviewLocation {
+  readonly threadId?: string | null;
   readonly artifactId: string | null;
   readonly mode: ReviewMode | null;
   readonly path: string | null;
@@ -84,6 +85,7 @@ export function readReviewLocation(query = window.location.search): ReviewLocati
   const mode = search.get("mode");
   return {
     artifactId: search.get("artifact"),
+    threadId: search.get("thread"),
     mode: mode === "annotate" || mode === "interact" ? mode : null,
     path: search.get("path"),
     projectId: search.get("project"),
@@ -101,6 +103,7 @@ export function reviewHref(location: ReviewLocation): string {
   if (location.mode !== null) search.set("mode", location.mode);
   if (location.versionId !== null) search.set("version", location.versionId);
   if (location.path !== null) search.set("path", location.path);
+  if (location.threadId) search.set("thread", location.threadId);
   if (location.view !== null) search.set("view", location.view);
   return search.size === 0 ? "/review" : `/review?${search}`;
 }

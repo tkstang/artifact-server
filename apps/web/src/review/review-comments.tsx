@@ -32,6 +32,7 @@ import {reviewAnchorSchema} from "@/review-frame/protocol";
 
 import {CommentAvatar} from "./october/comment-avatar.tsx";
 import {AuthorTag, isAgentAuthor} from "./review-author.tsx";
+import {reviewHref} from "./review-routes.ts";
 import {ReviewReply} from "./review-reply.tsx";
 import {ReviewDraftComposer} from "./review-draft-composer.tsx";
 import {SelectionComposer, selectionExcerpt, type SelectionEditor} from "./review-selection.tsx";
@@ -64,6 +65,8 @@ export interface ReviewCommentsInspectorHandle {
 
 /** The same discussion appears in the desktop inspector and the mobile sheet. */
 export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle, {
+  readonly requestedThread: React.RefObject<string | null>;
+  readonly focusMode?: boolean;
   readonly canDeleteAny: boolean;
   readonly canDispatch: boolean;
   readonly editor: SelectionEditor;
@@ -74,6 +77,8 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   readonly shown?: boolean;
   readonly versionId: string | null;
 }>(function ReviewCommentsInspector({
+  requestedThread,
+  focusMode = false,
   canDeleteAny,
   canDispatch,
   canComment,
@@ -195,8 +200,14 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   const withAgentSummary = firstHolder === undefined ? null
     : `No open comments. ${firstHolder.count === 1 ? "1 comment is" : `${firstHolder.count} comments are`} with ${
       firstHolder.label}${otherHolders.map(({count, label}) => `, ${count} with ${label}`).join("")}.`;
-  const allResolved = sentKnown && sentThreads.every(({state}) => state === "resolved")
-    && resolvedThreads.length + sentThreads.length > 0;
+  const {earlier} = session;
+  const sentResolved = sentKnown && sentThreads.every(({state}) => state === "resolved");
+  const allResolved = sentResolved && resolvedThreads.length + sentThreads.length > 0;
+  const openEmpty = earlier.empty && earlier.versions.size > 0 && sentResolved
+    ? "No open comments on this or earlier versions."
+    : allResolved && earlier.empty
+      ? "All comments on this version are resolved."
+      : "No open comments on this version.";
   const visibleThreads = view === "sent"
     ? sentThreads
     : view === "all"
@@ -211,14 +222,31 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   const hasDestination = destination.connected.length > 0;
   const canSend = canDispatch && !dispatchUndo.pending && agentError === null && session.loadError === null;
 
+  const cancelLink = () => { requestedThread.current = null; };
+  useEffect(() => {
+    const id = requestedThread.current;
+    if (!id || !shown || session.selectedThreadId === id) return;
+    const thread = session.threads.find((item) => item.id === id && item.versionId === versionId);
+    const sent = sentThreads.some((item) => item.id === id && item.versionId === versionId);
+    if (!thread && !sent) return;
+    setView(sent ? "sent" : thread?.state === "resolved" ? "resolved" : "open");
+    session.selectThread(id);
+  }, [requestedThread, sentThreads, session, shown, versionId]);
+
   useEffect(() => {
     if (session.selectedThreadId === null) return undefined;
-    setView((previous) => previous === "all" ? previous : "open");
+    if (requestedThread.current !== session.selectedThreadId) {
+      setView((previous) => previous === "all" ? previous : "open");
+    }
     const frame = window.requestAnimationFrame(() => {
+      if (requestedThread.current === session.selectedThreadId) {
+        cancelLink();
+        selectedCard.current?.focus();
+      }
       selectedCard.current?.scrollIntoView({block: "nearest"});
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [session.selectedThreadId, session.selectionRequest]);
+  }, [requestedThread, session.selectedThreadId, session.selectionRequest]);
 
   const undoAvailable = resolved !== null && canComment && view !== "sent" &&
     session.threads.some((item) => item.id === resolved.id && item.state === "resolved" &&
@@ -234,7 +262,10 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
     setChanging(null);
     if (updated === null) return;
     setResolved(updated.state === "resolved" ? updated : null);
-    if (undo) session.selectThread(updated.id);
+    if (undo) {
+      cancelLink();
+      session.selectThread(updated.id);
+    }
     // Preserve focus if the user moved elsewhere while saving.
     window.requestAnimationFrame(() => {
       if (document.activeElement !== document.body && document.activeElement !== origin) return;
@@ -248,7 +279,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
   };
 
   return (
-    <div className="as-comments" ref={commentsRoot}>
+    <div className="as-comments" onInputCapture={cancelLink} ref={commentsRoot}>
       {dispatchUndo.element}
       {agents === null || agents.length === 0 ? null : (
         <div className="as-comments__agents">
@@ -299,6 +330,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                 className="as-comment-segment"
                 key={value}
                 onClick={() => {
+                  cancelLink();
                   // Pressing the current view changes nothing and keeps Undo.
                   if (value === view) return;
                   setResolved(null);
@@ -405,6 +437,18 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
         </p>
       )}
       <div className="as-comments__conversation">
+        {earlier.error === null ? null : (
+          <p className="as-comments__error" role="alert">
+            {earlier.count === null ? "Couldn’t load earlier comments." : "Showing previously loaded earlier comments."}
+            {" "}{earlier.error.message}{" "}
+            <button disabled={earlier.loading} onClick={() => void earlier.load()} type="button">
+              {earlier.loading ? "Retrying…" : "Retry earlier comments"}
+            </button>
+          </p>
+        )}
+        {earlier.count === null && !earlier.more ? null : (
+          <EarlierComments earlier={earlier} expanded={visibleThreads.length === 0} focusMode={focusMode} />
+        )}
         {editor.notice === null ? null : <p className="as-inspector-empty" role="status">{editor.notice}</p>}
         {view === "sent" && sentThreads.length > 0 ? (
           <p className="as-comments__read-only">Sent comments stay out of Open while held for delivery.</p>
@@ -433,11 +477,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
               ? "No comments on this version yet."
               : view === "sent"
                 ? "No sent comments on this version."
-                : view === "open" && withAgentSummary !== null
-                  ? withAgentSummary
-                  : view === "open" && allResolved
-                    ? "All comments on this version are resolved."
-                    : `No ${view} comments on this version.`}
+                : view === "open" ? withAgentSummary ?? openEmpty : "No resolved comments on this version."}
             {view === "open" && withAgentSummary !== null ? (
               <>
                 {" "}
@@ -494,6 +534,7 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
                         disabled={view === "sent" || thread.state !== "open" || lost}
                         onClick={() => {
                           if (thread.path !== null && thread.path !== session.activePath) session.openPath(thread.path);
+                          cancelLink();
                           session.selectThread(thread.id);
                         }}
                         type="button"
@@ -641,3 +682,48 @@ export const ReviewCommentsInspector = forwardRef<ReviewCommentsInspectorHandle,
     </div>
   );
 });
+
+function EarlierComments({earlier, expanded, focusMode}: {
+  readonly earlier: ReviewCommentSession["earlier"];
+  readonly expanded: boolean;
+  readonly focusMode: boolean;
+}) {
+  const title = earlier.count === null ? "More comments to check for earlier versions"
+    : earlier.error ? `${earlier.count} previously loaded on earlier versions`
+    : `${earlier.count} open on earlier versions`;
+  return (
+    <section aria-label={title} className="as-earlier-comments">
+      <details open={expanded}>
+        <summary>{title}</summary>
+        {earlier.threads.map((thread) => {
+          const anchor = reviewAnchorSchema.safeParse(thread.anchor);
+          const quote = anchor.success ? selectionExcerpt(anchor.data.originalText, anchor.data.htmlAnchor) : null;
+          return (
+            <a
+              href={reviewHref({
+                artifactId: thread.artifactId, mode: "annotate", path: thread.path,
+                projectId: thread.projectId, threadId: thread.id, versionId: thread.versionId,
+                view: focusMode ? "focus" : null,
+              })}
+              key={thread.id}
+            >
+              <span>
+                <b>v{earlier.versions.get(thread.versionId)}</b>
+                <strong title={thread.author.displayName}>{thread.author.displayName}</strong>
+                <AuthorTag author={thread.author} />
+                <time dateTime={thread.createdAt}>{formatTimestamp(thread.createdAt)}</time>
+              </span>
+              <small>{quote || thread.path || "Whole version"}</small>
+              <span>{thread.body.length > 180 ? `${thread.body.slice(0, 180)}…` : thread.body}</span>
+            </a>
+          );
+        })}
+        {earlier.more ? (
+          <button className="as-button" disabled={earlier.loading} onClick={() => void earlier.load(true)} type="button">
+            Load more comments
+          </button>
+        ) : null}
+      </details>
+    </section>
+  );
+}
